@@ -7,3 +7,12 @@ db.sqlite3
 staticfiles/
 .DS_Store
 *.log
+/task.md
+/RELATORIO.md
+/pedidos/
+media/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+.vscode/
