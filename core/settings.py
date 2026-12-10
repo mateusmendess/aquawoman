@@ -19,8 +19,10 @@ INSTALLED_APPS = [
     'django.contrib.contenttypes',
     'django.contrib.sessions',
     'django.contrib.messages',
-    'cloudinary_storage',
+    # staticfiles ANTES de cloudinary_storage: o collectstatic do cloudinary_storage
+    # nao copia os arquivos estaticos (usamos WhiteNoise para eles).
     'django.contrib.staticfiles',
+    'cloudinary_storage',
     'django.contrib.sitemaps',
 
     # Apps do projeto
