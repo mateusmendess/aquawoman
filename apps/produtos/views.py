@@ -1,6 +1,5 @@
 from django.shortcuts import render
 from .models import Produto, Categoria
-from apps.pedidos.carrinho import Carrinho
 
 def lista_produtos(request):
     categorias = Categoria.objects.filter(ativo=True)

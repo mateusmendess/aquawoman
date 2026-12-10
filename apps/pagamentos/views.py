@@ -7,7 +7,11 @@ import json
 from apps.pedidos.views import enviar_email_pedido
 from apps.pedidos.models import Pedido
 
-sdk = mercadopago.SDK(settings.MP_ACCESS_TOKEN)
+def _sdk():
+    # Criado so quando precisa (e nao na importacao do modulo), para que comandos
+    # como check e migrate rodem sem MP_ACCESS_TOKEN.
+    return mercadopago.SDK(settings.MP_ACCESS_TOKEN)
+
 
 def criar_preferencia(request, pedido_id):
     pedido = get_object_or_404(Pedido, id=pedido_id)
@@ -40,7 +44,7 @@ def criar_preferencia(request, pedido_id):
         preference_data["auto_return"] = "approved"
         preference_data["notification_url"] = f"{settings.SITE_URL}/pagamento/webhook/" 
 
-    preference_response = sdk.preference().create(preference_data)
+    preference_response = _sdk().preference().create(preference_data)
     preference = preference_response["response"]
 
     if "init_point" not in preference:
@@ -58,7 +62,7 @@ def pagamento_sucesso(request, pedido_id):
 
 
 def pagamento_falha(request, pedido_id):
-    pedido = get_object_or_404(Pedido, id=pedido_id)
+    get_object_or_404(Pedido, id=pedido_id)
     return redirect('/carrinho/')
 
 
@@ -73,7 +77,7 @@ def webhook(request):
         data = json.loads(request.body)
         if data.get('type') == 'payment':
             payment_id = data['data']['id']
-            payment_info = sdk.payment().get(payment_id)
+            payment_info = _sdk().payment().get(payment_id)
             payment = payment_info['response']
             pedido_id = payment.get('external_reference')
             status = payment.get('status')
