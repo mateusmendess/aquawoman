@@ -51,11 +51,6 @@ def login_view(request):
     return render(request, 'clientes/login.html')
 
 
-def logout_view(request):
-    request.session.flush()
-    return redirect('/')
-
-
 def minha_conta(request):
     cliente_id = request.session.get('cliente_id')
     if not cliente_id:

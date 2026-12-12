@@ -1,13 +1,20 @@
 from pathlib import Path
 from dotenv import load_dotenv
 import os
+import cloudinary  # noqa: F401 (mantido: era importado aqui antes)
 import dj_database_url
+from django.core.exceptions import ImproperlyConfigured
 
 load_dotenv()
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 SECRET_KEY = os.getenv('SECRET_KEY')
+if not SECRET_KEY or not SECRET_KEY.strip():
+    raise ImproperlyConfigured(
+        'A variável de ambiente SECRET_KEY não está definida (ou está vazia). '
+        'Defina-a no .env (veja o .env.example) ou nas variáveis do servidor.'
+    )
 
 DEBUG = os.getenv('DEBUG', 'False') == 'True'
 
@@ -122,7 +129,6 @@ EMAIL_TIMEOUT = 10
 RESEND_API_KEY = os.getenv('RESEND_API_KEY')
 
 # Cloudinary
-import cloudinary
 CLOUDINARY_STORAGE = {
     'CLOUD_NAME': os.getenv('CLOUDINARY_CLOUD_NAME'),
     'API_KEY': os.getenv('CLOUDINARY_API_KEY'),

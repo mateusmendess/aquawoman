@@ -10,7 +10,7 @@ E-commerce de uma loja física de produtos de limpeza, descartáveis e piscina. 
 - Templates HTML + HTMX + JavaScript; Tailwind CSS (hoje pelo CDN de desenvolvimento, a trocar); Leaflet/OpenStreetMap no mapa de entrega.
 - Mercado Pago (Checkout Pro), Resend (e-mail da loja), Cloudinary (fotos de produto).
 - Gunicorn + WhiteNoise; deploy no Railway direto da main.
-- Testes e qualidade: pytest + pytest-django, ruff e CI no GitHub Actions (a partir do pedido 02).
+- Testes e qualidade: pytest + pytest-django, ruff e pip-audit; CI ativo no GitHub Actions (job `lint-e-testes`: ruff, check do Django, migrações em dia, pytest com PostgreSQL e pip-audit, este último ainda sem bloquear).
 
 ## 3. Regras de negócio (estado atual; as marcadas com * mudam na auditoria)
 - Catálogo: produto pertence a uma categoria; só produtos e categorias ativos aparecem no site.
@@ -59,16 +59,20 @@ aquawoman/
 │   ├── pedidos/       # carrinho, checkout, pedidos; comando wait_for_db
 │   └── produtos/      # catálogo, categorias, sitemap
 ├── core/              # settings, urls, wsgi
+├── tests/             # testes do pytest (fumaça, configuração) e conftest
 ├── templates/         # base.html, home e telas por app (com partials do HTMX)
 ├── static/            # img (logo.png), js (main.js); css existe só com .gitkeep (o Tailwind vem por CDN)
 ├── cadastrar_produtos.py  # script antigo de carga (será removido no pedido 10)
 ├── manage.py
 ├── requirements.txt
+├── requirements-dev.txt  # ferramentas de desenvolvimento e CI (pytest, ruff, pip-audit)
+├── pyproject.toml     # configuração do ruff e do pytest
 ├── runtime.txt        # versão do Python em produção
 ├── mise.toml          # configuração do gerenciador de versões mise
 ├── Procfile           # comando de start no Railway
 ├── README.md
 ├── LICENSE            # licença MIT (será removida em pedido futuro)
+├── .github/workflows/ci.yml  # CI: job lint-e-testes
 ├── .gitignore
 ├── .gitattributes
 ├── CLAUDE.md          # regras do Claude Code
