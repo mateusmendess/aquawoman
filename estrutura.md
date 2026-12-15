@@ -10,7 +10,7 @@ E-commerce de uma loja física de produtos de limpeza, descartáveis e piscina. 
 - Templates HTML + HTMX + JavaScript; Tailwind CSS (hoje pelo CDN de desenvolvimento, a trocar); Leaflet/OpenStreetMap no mapa de entrega.
 - Mercado Pago (Checkout Pro), Resend (e-mail da loja), Cloudinary (fotos de produto).
 - Gunicorn + WhiteNoise; deploy no Railway direto da main.
-- Testes e qualidade: pytest + pytest-django, ruff e pip-audit; CI ativo no GitHub Actions (job `lint-e-testes`: ruff, check do Django, migrações em dia, pytest com PostgreSQL e pip-audit, este último ainda sem bloquear).
+- Testes e qualidade: pytest + pytest-django, ruff e pip-audit; CI ativo no GitHub Actions (job `lint-e-testes`: ruff, check do Django, migrações em dia, pytest com PostgreSQL e pip-audit, que agora bloqueia o CI se achar vulnerabilidade conhecida).
 
 ## 3. Regras de negócio (estado atual; as marcadas com * mudam na auditoria)
 - Catálogo: produto pertence a uma categoria; só produtos e categorias ativos aparecem no site.
