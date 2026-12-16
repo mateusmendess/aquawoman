@@ -1,5 +1,8 @@
 from django.shortcuts import render, get_object_or_404, redirect
+from django.contrib import messages
 from django.contrib.admin.views.decorators import staff_member_required
+from django.views.decorators.http import require_POST
+from apps.pedidos.estoque import EstoqueInsuficiente, mudar_status
 from apps.pedidos.models import Pedido
 from apps.produtos.models import Produto
 from django.utils import timezone
@@ -7,21 +10,18 @@ from django.db.models import Sum
 from django.core.paginator import Paginator
 
 
+@require_POST
 @staff_member_required
 def atualizar_status(request, pedido_id):
     pedido = get_object_or_404(Pedido, id=pedido_id)
-    novo_status = request.POST.get('status')
-    if novo_status in dict(Pedido.STATUS_CHOICES):
-        status_anterior = pedido.status
-        pedido.status = novo_status
-        pedido.save()
-
-        if novo_status == 'entregue' and status_anterior != 'entregue':
-            for item in pedido.itens.all():
-                produto = item.produto
-                produto.estoque = max(0, produto.estoque - item.quantidade)
-                produto.save()
-
+    try:
+        mudar_status(pedido, request.POST.get('status'))
+    except ValueError:
+        messages.error(request, 'Status inválido. Nada foi alterado.')
+    except EstoqueInsuficiente as erro:
+        messages.error(request, f'Pedido #{pedido.id} não foi reaberto. {erro}')
+    else:
+        messages.success(request, f'Pedido #{pedido.id}: {pedido.get_status_display()}.')
     return redirect('dashboard:home')
 
 @staff_member_required

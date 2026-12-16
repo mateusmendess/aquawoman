@@ -27,6 +27,8 @@ class Pedido(models.Model):
     telefone = models.CharField(max_length=20)
     endereco = models.TextField()
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='pendente')
+    # True enquanto as quantidades deste pedido estão fora do estoque (ver estoque.py).
+    estoque_reservado = models.BooleanField(default=False)
     forma_recebimento = models.CharField(max_length=20, choices=RECEBIMENTO_CHOICES, default='entrega')
     forma_pagamento = models.CharField(max_length=20, choices=PAGAMENTO_CHOICES, default='dinheiro')
     total = models.DecimalField(max_digits=10, decimal_places=2, default=0)

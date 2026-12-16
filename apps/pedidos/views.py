@@ -7,6 +7,7 @@ from django.db import transaction
 from django.views.decorators.http import require_POST
 from apps.produtos.models import Produto
 from .carrinho import Carrinho
+from .estoque import EstoqueInsuficiente, reservar
 from .models import Pedido, ItemPedido
 from django.conf import settings
 from apps.clientes.models import Cliente
@@ -225,27 +226,33 @@ def checkout(request):
     retirada = dados['forma_recebimento'] == 'retirada'
     total = sum((item['subtotal'] for item in itens), Decimal('0'))
 
-    with transaction.atomic():
-        pedido = Pedido.objects.create(
-            nome=dados['nome'],
-            telefone=dados['telefone'],
-            endereco=dados['endereco'],
-            forma_recebimento=dados['forma_recebimento'],
-            forma_pagamento=dados['forma_pagamento'],
-            total=total,
-            cliente_id=request.session.get('cliente_id'),
-            latitude=None if retirada else cliente.latitude,
-            longitude=None if retirada else cliente.longitude,
-        )
-        for item in itens:
-            ItemPedido.objects.create(
-                pedido=pedido,
-                produto=item['produto'],
-                quantidade=item['quantidade'],
-                preco_unitario=item['preco'],
+    try:
+        with transaction.atomic():
+            pedido = Pedido.objects.create(
+                nome=dados['nome'],
+                telefone=dados['telefone'],
+                endereco=dados['endereco'],
+                forma_recebimento=dados['forma_recebimento'],
+                forma_pagamento=dados['forma_pagamento'],
+                total=total,
+                cliente_id=request.session.get('cliente_id'),
+                latitude=None if retirada else cliente.latitude,
+                longitude=None if retirada else cliente.longitude,
             )
-        if not dados['online']:
-            transaction.on_commit(lambda: enviar_email_pedido(pedido))
+            for item in itens:
+                ItemPedido.objects.create(
+                    pedido=pedido,
+                    produto=item['produto'],
+                    quantidade=item['quantidade'],
+                    preco_unitario=item['preco'],
+                )
+            # Trava os produtos e baixa o estoque; se faltar, nada do pedido é gravado.
+            reservar(pedido)
+            if not dados['online']:
+                transaction.on_commit(lambda: enviar_email_pedido(pedido))
+    except EstoqueInsuficiente as erro:
+        messages.error(request, str(erro))
+        return redirect('pedidos:carrinho')
 
     # Só chega aqui se o pedido e todos os itens foram gravados.
     carrinho.limpar()
