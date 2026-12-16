@@ -14,7 +14,8 @@ E-commerce de uma loja física de produtos de limpeza, descartáveis e piscina. 
 
 ## 3. Regras de negócio (estado atual; as marcadas com * mudam na auditoria)
 - Catálogo: produto pertence a uma categoria; só produtos e categorias ativos aparecem no site.
-- Carrinho guardado na sessão do navegador.
+- Carrinho guardado na sessão do navegador: só o id e a quantidade de cada produto. Preço, nome e situação vêm sempre do banco (preço atual). A quantidade é inteira, de 1 até o estoque do produto; acima do estoque é bloqueado (adicionar no limite responde 409). Produto inativo, apagado ou sem estoque sai do carrinho na próxima leitura, com aviso ao cliente. As rotas que mudam o carrinho (adicionar, atualizar, remover) aceitam só POST.
+- Checkout: entrar na página (GET) não grava nada no cliente. No envio, o servidor valida nome, telefone, recebimento (entrega com endereço obrigatório, ou retirada, que grava "Retirada na loja" sem coordenadas) e forma de pagamento (dinheiro/Pix/cartão na entrega; Pix/cartão online); valor fora disso é erro. Antes de gravar relê preço, situação e estoque; se algo mudou, volta ao carrinho sem gravar. Pedido e itens são gravados numa transação só (tudo ou nada), com total em Decimal a partir do banco; o carrinho só é limpo depois de gravar, e o e-mail da loja sai depois do commit. Não reserva nem baixa estoque (pedido 09).
 - Cliente cria conta própria (modelo `Cliente`, separado dos usuários do Django) e faz login por sessão.
 - Pedido nasce `pendente`; a loja avança para `confirmado`, `em_entrega`, `entregue` ou `cancelado` no painel.
 - * Pagamento online: hoje a rota de sucesso confirma o pedido sem consultar o Mercado Pago (corrigir no pedido 05).
@@ -72,7 +73,7 @@ aquawoman/
 ├── Procfile           # comando de start no Railway
 ├── README.md
 ├── .github/workflows/ci.yml  # CI: job lint-e-testes
-├── .github/workflows/auditoria-semanal.yml  # pip-audit agendado (segunda, 08:00 Brasília)
+├── .github/workflows/auditoria-semanal.yml  # pip-audit agendado (segunda, 08:17 Brasília)
 ├── .gitignore
 ├── .gitattributes
 ├── CLAUDE.md          # regras do Claude Code

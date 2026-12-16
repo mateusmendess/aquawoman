@@ -1,6 +1,10 @@
+from decimal import Decimal
+
 from django.shortcuts import render, get_object_or_404, redirect
-from django.http import HttpResponse
+from django.http import HttpResponse, HttpResponseBadRequest
 from django.contrib import messages
+from django.db import transaction
+from django.views.decorators.http import require_POST
 from apps.produtos.models import Produto
 from .carrinho import Carrinho
 from .models import Pedido, ItemPedido
@@ -21,8 +25,18 @@ def login_cliente_required(view_func):
         return view_func(request, *args, **kwargs)
     return wrapper
 
+def _avisar_ajustes(request, carrinho):
+    # Lê o carrinho (preço e estoque atuais) e avisa o que saiu ou foi ajustado.
+    itens = carrinho.itens()
+    for nome in carrinho.removidos:
+        messages.info(request, f'{nome or "Um produto"} saiu do carrinho: indisponível.')
+    for nome in carrinho.ajustados:
+        messages.info(request, f'Quantidade de {nome} ajustada ao estoque.')
+    return itens
+
 def carrinho_detalhe(request):
     carrinho = Carrinho(request)
+    _avisar_ajustes(request, carrinho)
     context = {
         'carrinho': carrinho,
         'total': carrinho.total(),
@@ -30,20 +44,22 @@ def carrinho_detalhe(request):
     }
     return render(request, 'pedidos/carrinho.html', context)
 
+@require_POST
 def carrinho_adicionar(request, produto_id):
     carrinho = Carrinho(request)
-    produto = get_object_or_404(Produto, id=produto_id)
-    carrinho.adicionar(produto)
+    produto = get_object_or_404(Produto, id=produto_id, ativo=True)
+    coube = carrinho.adicionar(produto)
     quantidade = len(carrinho)
     response = HttpResponse(f'''
         <span id="carrinho-contador"
               class="absolute -top-2 -right-2 bg-white text-[#1A3FAA] text-xs font-bold w-5 h-5 rounded-full flex items-center justify-center">
             {quantidade}
         </span>
-    ''')
+    ''', status=200 if coube else 409)
     response['HX-Trigger'] = f'{{"atualizarContador": "{quantidade}"}}'
     return response
 
+@require_POST
 def carrinho_remover(request, produto_id):
     carrinho = Carrinho(request)
     produto = get_object_or_404(Produto, id=produto_id)
@@ -53,20 +69,22 @@ def carrinho_remover(request, produto_id):
         'total': carrinho.total(),
     })
 
+@require_POST
 def carrinho_atualizar(request, produto_id):
     carrinho = Carrinho(request)
     produto = get_object_or_404(Produto, id=produto_id)
-    quantidade = int(request.POST.get('quantidade', 1))
-    if quantidade > 0:
-        carrinho.carrinho[str(produto_id)]['quantidade'] = quantidade
-        carrinho.salvar()
-    else:
-        carrinho.remover(produto)
-    quantidade_total = len(carrinho)
+    try:
+        quantidade = int(request.POST.get('quantidade', '').strip())
+    except ValueError:
+        return HttpResponseBadRequest('Quantidade inválida.')
+    if quantidade < 0:
+        return HttpResponseBadRequest('Quantidade inválida.')
+    carrinho.definir_quantidade(produto, quantidade)
     response = render(request, 'pedidos/partials/itens_carrinho.html', {
         'carrinho': carrinho,
         'total': carrinho.total(),
     })
+    quantidade_total = len(carrinho)
     response['HX-Trigger'] = f'{{"atualizarContador": "{quantidade_total}"}}'
     return response
 
@@ -111,6 +129,72 @@ def enviar_email_pedido(pedido):
     thread.daemon = True
     thread.start()
 
+LOJA_LAT = '-6.066532'
+LOJA_LNG = '-49.866094'
+FORMAS_NA_ENTREGA = {'dinheiro', 'pix', 'cartao'}
+FORMAS_ONLINE = {'pix': 'pix_online', 'cartao': 'cartao_online'}
+
+
+def _validar_checkout(post):
+    """Confere no servidor tudo o que veio do formulário. Devolve (dados, erros)."""
+    erros = []
+    nome = post.get('nome', '').strip()
+    telefone = post.get('telefone', '').strip()
+    endereco = post.get('endereco', '').strip()
+    tipo_entrega = post.get('tipo_entrega', '')
+    pagamento = post.get('pagamento', '')
+    forma_tipo = post.get('forma_pagamento_tipo', '')
+
+    max_nome = Pedido._meta.get_field('nome').max_length
+    max_telefone = Pedido._meta.get_field('telefone').max_length
+    if not nome:
+        erros.append('Informe seu nome.')
+    elif len(nome) > max_nome:
+        erros.append(f'O nome pode ter no máximo {max_nome} caracteres.')
+    if not telefone:
+        erros.append('Informe seu telefone.')
+    elif len(telefone) > max_telefone:
+        erros.append(f'O telefone pode ter no máximo {max_telefone} caracteres.')
+
+    if tipo_entrega == 'entrega':
+        if not endereco:
+            erros.append('Por favor, informe o endereço de entrega.')
+    elif tipo_entrega == 'retirada':
+        endereco = 'Retirada na loja'
+    else:
+        erros.append('Escolha entre entrega em casa e retirada na loja.')
+
+    forma_pagamento = None
+    if pagamento == 'online':
+        forma_pagamento = FORMAS_ONLINE.get(forma_tipo)
+    elif pagamento == 'entrega':
+        forma_pagamento = forma_tipo if forma_tipo in FORMAS_NA_ENTREGA else None
+    if forma_pagamento is None:
+        erros.append('Escolha uma forma de pagamento válida.')
+
+    dados = {
+        'nome': nome,
+        'telefone': telefone,
+        'endereco': endereco,
+        'forma_recebimento': tipo_entrega,
+        'forma_pagamento': forma_pagamento,
+        'online': pagamento == 'online',
+    }
+    return dados, erros
+
+
+def _render_checkout(request, carrinho, cliente):
+    _avisar_ajustes(request, carrinho)
+    context = {
+        'carrinho': carrinho,
+        'total': carrinho.total(),
+        'cliente': cliente,
+        'cliente_lat': str(cliente.latitude) if cliente.latitude is not None else LOJA_LAT,
+        'cliente_lng': str(cliente.longitude) if cliente.longitude is not None else LOJA_LNG,
+    }
+    return render(request, 'pedidos/checkout.html', context)
+
+
 @login_cliente_required
 def checkout(request):
     carrinho = Carrinho(request)
@@ -118,82 +202,59 @@ def checkout(request):
     if len(carrinho) == 0:
         messages.error(request, 'Seu carrinho está vazio!')
         return redirect('produtos:lista')
-    
+
     cliente = Cliente.objects.get(id=request.session['cliente_id'])
 
-    # Limpa coordenadas ao entrar no checkout
-    if request.method == 'GET':
-        cliente.latitude = None
-        cliente.longitude = None
-        cliente.save()
+    if request.method != 'POST':
+        # Entrar no checkout não grava nada no cliente (a localização salva continua).
+        return _render_checkout(request, carrinho, cliente)
 
-    if request.method == 'POST':
-        nome = request.POST.get('nome')
-        telefone = request.POST.get('telefone')
-        endereco = request.POST.get('endereco', 'Retirada na loja')
-        pagamento = request.POST.get('pagamento')
-        tipo_entrega = request.POST.get('tipo_entrega', 'entrega')
+    dados, erros = _validar_checkout(request.POST)
+    if erros:
+        for erro in erros:
+            messages.error(request, erro)
+        return _render_checkout(request, carrinho, cliente)
 
-        forma_recebimento = tipo_entrega
+    # Relê preço, situação e estoque logo antes de gravar.
+    itens = carrinho.itens(recarregar=True)
+    if carrinho.removidos or carrinho.ajustados or not itens:
+        _avisar_ajustes(request, carrinho)
+        messages.error(request, 'Seu carrinho mudou. Confira os itens antes de finalizar.')
+        return redirect('pedidos:carrinho')
 
-        if forma_recebimento == 'entrega' and not endereco.strip():
-            messages.error(request, 'Por favor, informe o endereço de entrega.')
-            context = {
-                'carrinho': carrinho,
-                'total': carrinho.total(),
-                'cliente': cliente,
-                'cliente_lat': str(cliente.latitude).replace(',', '.') if cliente.latitude else '-6.066532',
-                'cliente_lng': str(cliente.longitude).replace(',', '.') if cliente.longitude else '-49.866094',
-            }
-            return render(request, 'pedidos/checkout.html', context)
+    retirada = dados['forma_recebimento'] == 'retirada'
+    total = sum((item['subtotal'] for item in itens), Decimal('0'))
 
-        if pagamento == 'online':
-            forma_pagamento_selecionada = request.POST.get('forma_pagamento_tipo', 'pix')
-            if forma_pagamento_selecionada == 'cartao':
-                forma_pagamento = 'cartao_online'
-            else:
-                forma_pagamento = 'pix_online'
-        else:
-            forma_pagamento = request.POST.get('forma_pagamento_tipo', 'dinheiro')
-
+    with transaction.atomic():
         pedido = Pedido.objects.create(
-            nome=nome,
-            telefone=telefone,
-            endereco=endereco,
-            forma_recebimento=forma_recebimento,
-            forma_pagamento=forma_pagamento,
-            total=carrinho.total(),
+            nome=dados['nome'],
+            telefone=dados['telefone'],
+            endereco=dados['endereco'],
+            forma_recebimento=dados['forma_recebimento'],
+            forma_pagamento=dados['forma_pagamento'],
+            total=total,
             cliente_id=request.session.get('cliente_id'),
-            latitude=cliente.latitude,
-            longitude=cliente.longitude,
+            latitude=None if retirada else cliente.latitude,
+            longitude=None if retirada else cliente.longitude,
         )
-
-        for item in carrinho:
+        for item in itens:
             ItemPedido.objects.create(
                 pedido=pedido,
                 produto=item['produto'],
                 quantidade=item['quantidade'],
                 preco_unitario=item['preco'],
             )
+        if not dados['online']:
+            transaction.on_commit(lambda: enviar_email_pedido(pedido))
 
-        carrinho.limpar()
+    # Só chega aqui se o pedido e todos os itens foram gravados.
+    carrinho.limpar()
 
-        if pagamento == 'online':
-            return redirect(f'/pagamento/criar/{pedido.id}/')
+    if dados['online']:
+        return redirect(f'/pagamento/criar/{pedido.id}/')
 
-        enviar_email_pedido(pedido)
-        messages.success(request, f'Pedido #{pedido.id} realizado com sucesso!')
-        return redirect('pedidos:confirmacao', pedido_id=pedido.id)
-    
-    context = {
-        'carrinho': carrinho,
-        'total': carrinho.total(),
-        'cliente': cliente,
-        'cliente_lat': '-6.066532',
-        'cliente_lng': '-49.866094',
-    }
-
-    return render(request, 'pedidos/checkout.html', context)
+    messages.success(request, f'Pedido #{pedido.id} realizado com sucesso!')
+    return redirect('pedidos:confirmacao', pedido_id=pedido.id)
 
 def confirmacao(request, pedido_id):
     pedido = get_object_or_404(Pedido, id=pedido_id)
