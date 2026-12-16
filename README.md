@@ -265,4 +265,6 @@ Feito por **Mateus Mendes**
 
 ## 📄 Licença
 
-Este projeto está sob a licença [MIT](LICENSE).
+Copyright (c) 2026. Todos os direitos reservados.
+
+O código-fonte deste repositório está disponível publicamente apenas para consulta e demonstração (portfólio). Não é permitido copiar, modificar, distribuir ou usar este código, no todo ou em parte, sem autorização prévia e por escrito do autor.

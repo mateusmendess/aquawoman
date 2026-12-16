@@ -71,7 +71,6 @@ aquawoman/
 ├── mise.toml          # configuração do gerenciador de versões mise
 ├── Procfile           # comando de start no Railway
 ├── README.md
-├── LICENSE            # licença MIT (será removida em pedido futuro)
 ├── .github/workflows/ci.yml  # CI: job lint-e-testes
 ├── .github/workflows/auditoria-semanal.yml  # pip-audit agendado (segunda, 08:00 Brasília)
 ├── .gitignore
