@@ -68,6 +68,4 @@ jobs:
         run: pytest
 
       - name: Varredura de dependencias (pip-audit)
-        # vira bloqueante no pedido 03 (atualizacao das dependencias)
-        continue-on-error: true
         run: pip-audit -r requirements.txt
