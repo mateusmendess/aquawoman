@@ -1,0 +1,31 @@
+name: Auditoria semanal de dependencias
+
+on:
+  schedule:
+    # Segunda-feira 11:17 UTC (08:17 em Brasilia).
+    - cron: "17 11 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pip-audit-semanal:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements-dev.txt
+
+      - name: Instalar dependencias
+        run: python -m pip install -r requirements-dev.txt
+
+      # Sem continue-on-error: achou vulnerabilidade, a execucao falha e o GitHub avisa por e-mail.
+      - name: Varredura de dependencias (pip-audit)
+        run: pip-audit -r requirements.txt
