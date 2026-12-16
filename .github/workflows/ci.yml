@@ -43,6 +43,9 @@ jobs:
 
     steps:
       - uses: actions/checkout@v7
+        with:
+          # Historico completo: precisa comparar o PR com a base.
+          fetch-depth: 0
 
       - uses: actions/setup-python@v7
         with:
@@ -67,5 +70,23 @@ jobs:
       - name: Testes (pytest)
         run: pytest
 
-      - name: Varredura de dependencias (pip-audit)
+      - name: Detectar mudanca de dependencias
+        id: deps
+        env:
+          EVENTO: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          mudou=false
+          if [ "$EVENTO" = "pull_request" ]; then
+            if git diff --name-only "origin/$BASE_REF...HEAD" | grep -qxE "requirements(-dev)?\.txt"; then
+              mudou=true
+            fi
+          fi
+          echo "mudou=$mudou" >> "$GITHUB_OUTPUT"
+
+      # Regra: o pip-audit so AVISA nos PRs comuns (continue-on-error) e
+      # BLOQUEIA quando o PR muda requirements.txt ou requirements-dev.txt.
+      # A varredura semanal (auditoria-semanal.yml) cobre o resto.
+      - name: Varredura de dependencias (pip-audit) (avisa; bloqueia se o PR muda dependencias)
+        continue-on-error: ${{ steps.deps.outputs.mudou != 'true' }}
         run: pip-audit -r requirements.txt
