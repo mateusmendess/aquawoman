@@ -21,13 +21,14 @@ E-commerce de uma loja física de produtos de limpeza, descartáveis e piscina. 
 - * Pagamento online: hoje a rota de sucesso confirma o pedido sem consultar o Mercado Pago (corrigir no pedido 05).
 - Estoque: baixa ao criar o pedido, com os produtos travados no banco (`select_for_update`), e marca `estoque_reservado`. Cancelar devolve uma vez só; reabrir um cancelado reserva de novo ou é recusado se faltar estoque. Os outros status não mexem no estoque. Pedido online abandonado segura o estoque até ser cancelado (prazo: pedido 05).
 - * Exceção à regra de status: as rotas de pagamento ainda gravam `confirmado` direto (passar a usar `mudar_status` no pedido 05).
-- * Catálogo: hoje carregado por um script que apaga tudo (`cadastrar_produtos.py`); será trocado por um comando de importação seguro (pedido 10).
+- Carga do catálogo: feita por migração de dados, que lê um CSV guardado em `apps/produtos/dados/` (retrato fixo: nunca editar; carga nova = arquivo e migração novos). Produtos são criados ou atualizados pelo `codigo` da loja; produtos sem código e categorias fora da lista de 12 são desativados, nunca apagados. Uma linha inválida cancela a carga inteira. A migração tem volta (`migrate produtos 0002`). O comando `importar_catalogo <arquivo.csv>` usa a mesma regra: simula por padrão e só grava com `--aplicar`.
+- Estoque no admin do Django: só se edita na tela do produto (não na lista), e salvar é recusado se o estoque mudou no banco desde que a página foi aberta.
 - Painel da loja: só para contas staff do Django (duas contas: a da dona da loja e a do dono do projeto).
 - Notificação: só e-mail para a loja a cada pedido novo.
 
 ## 4. Modelos de dados
 - `produtos.Categoria`: nome, slug (único), icone, ativo.
-- `produtos.Produto`: nome, slug (único), descricao, preco, estoque, categoria (FK, PROTECT), foto (Cloudinary), ativo, destaque, criado_em, atualizado_em.
+- `produtos.Produto`: codigo (código da loja, único; vazio nos produtos antigos), nome, slug (único), descricao, preco, estoque, categoria (FK, PROTECT), foto (Cloudinary), ativo, destaque, criado_em, atualizado_em.
 - `clientes.Cliente`: nome, email (único), telefone, endereco, latitude, longitude, senha_hash, criado_em.
 - `pedidos.Pedido`: nome, telefone, endereco, status, estoque_reservado (sim/não), forma_recebimento, forma_pagamento, total, latitude, longitude, cliente (FK, SET_NULL), criado_em, atualizado_em.
 - `pedidos.ItemPedido`: pedido (FK, CASCADE), produto (FK, PROTECT), quantidade, preco_unitario.
@@ -61,12 +62,11 @@ aquawoman/
 │   ├── dashboard/     # painel da loja (staff)
 │   ├── pagamentos/    # Mercado Pago: preferência, retornos e webhook
 │   ├── pedidos/       # carrinho, checkout, pedidos, estoque e status; comando wait_for_db
-│   └── produtos/      # catálogo, categorias, sitemap
+│   └── produtos/      # catálogo, categorias, sitemap; catalogo.py (carga), dados/ (CSV da carga); comando importar_catalogo
 ├── core/              # settings, urls, wsgi
 ├── tests/             # testes do pytest (fumaça, configuração) e conftest
 ├── templates/         # base.html, home e telas por app (com partials do HTMX)
 ├── static/            # img (logo.png), js (main.js); css existe só com .gitkeep (o Tailwind vem por CDN)
-├── cadastrar_produtos.py  # script antigo de carga (será removido no pedido 10)
 ├── manage.py
 ├── requirements.txt
 ├── requirements-dev.txt  # ferramentas de desenvolvimento e CI (pytest, ruff, pip-audit)

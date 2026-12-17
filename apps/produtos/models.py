@@ -16,6 +16,8 @@ class Categoria(models.Model):
 
 
 class Produto(models.Model):
+    # Código do produto na loja; os produtos do catálogo antigo ficam sem código.
+    codigo = models.PositiveIntegerField(unique=True, null=True, blank=True)
     nome = models.CharField(max_length=200)
     slug = models.SlugField(unique=True)
     descricao = models.TextField(blank=True)
