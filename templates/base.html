@@ -23,40 +23,13 @@
   <meta name="twitter:description" content="Produtos de limpeza e descartáveis em Parauapebas. Fazemos entregas!">
   <meta name="twitter:image" content="https://i.imgur.com/zcuKAhS.png">
 
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://unpkg.com/htmx.org@1.9.10"></script>
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css">
-  <script>
-    // Cores da loja num só lugar (o pedido 15b só precisa mover este bloco).
-    tailwind.config = {
-      theme: {
-        extend: {
-          colors: {
-            primary: '#1A3FAA',   // azul royal: barra, botões, links
-            marinho: '#0B2A6F',   // títulos, preços, rodapé, hover
-            ciano: '#29AADF',     // só enfeite; nunca texto nem fundo de texto
-            gelo: '#EAF6FC',      // fundos suaves
-            claro: '#e6f6fd',     // texto sobre marinho
-            ceu: '#cfeefb',       // subtítulo sobre royal
-            borda: '#dbe7f5',     // borda dos cartões
-            campo: '#9db4d8',     // borda da busca
-            whatsapp: '#25D366',
-          }
-        }
-      }
-    }
-  </script>
-  <style type="text/tailwindcss">
-    a:focus-visible, button:focus-visible, input:focus-visible,
-    select:focus-visible, textarea:focus-visible {
-      @apply outline-none ring-2 ring-ciano ring-offset-2 ring-offset-marinho;
-    }
-    input::placeholder, textarea::placeholder { @apply text-gray-600; }
-    /* O contador volta do servidor com outras classes; o id garante a cor. */
-    #carrinho-contador, #carrinho-contador-mobile { @apply bg-marinho text-white ring-2 ring-white; }
-  </style>
+  <!-- Arquivos de fora: versão fixa + SRI (o navegador recusa se o conteúdo mudar). -->
+  <script src="https://unpkg.com/htmx.org@1.9.10/dist/htmx.min.js" integrity="sha384-D1Kt99CQMDuVetoL1lrYwg5t+9QdHe7NLX/SoJYkXDFfX37iInKRy5xLSi8nO7UC" crossorigin="anonymous"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H" crossorigin="anonymous">
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin="anonymous"></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2.47.0/tabler-icons.min.css" integrity="sha384-PwEnNZvp50/uDLtKrd1s2D4Xe/y+fCVtEigigjik/PgHlDXUF1uJ32m7guk/XWYV" crossorigin="anonymous">
+  <!-- Tailwind compilado. Fica depois dos CSS de fora, como o CDN fazia. Ver README, "Mudar o visual". -->
+  <link rel="stylesheet" href="{% static 'css/tailwind.css' %}?v=1">
   {% block extra_head %}{% endblock %}
 </head>
 <body class="bg-gray-50 min-h-screen flex flex-col">

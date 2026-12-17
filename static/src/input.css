@@ -1,0 +1,17 @@
+/* Entrada do Tailwind. O resultado é static/css/tailwind.css (não edite aquele arquivo à mão). */
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Estilos do site todo. Ficam depois das utilities para vencer as classes do HTML. */
+a:focus-visible, button:focus-visible, input:focus-visible,
+select:focus-visible, textarea:focus-visible {
+  @apply outline-none ring-2 ring-ciano ring-offset-2 ring-offset-marinho;
+}
+input::placeholder, textarea::placeholder { @apply text-gray-600; }
+/* O contador volta do servidor com outras classes; o id garante a cor. */
+#carrinho-contador, #carrinho-contador-mobile { @apply bg-marinho text-white ring-2 ring-white; }
+
+/* Botões de escolha do checkout. */
+.ck-opt, .ck-pay, .ck-when { border: 0.5px solid #e5e7eb; border-radius: 8px; padding: 8px 4px; text-align: center; cursor: pointer; transition: all .15s; }
+.ck-opt.active, .ck-pay.active, .ck-when.active { border: 1.5px solid theme('colors.primary'); background: theme('colors.gelo'); }

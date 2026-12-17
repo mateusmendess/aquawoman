@@ -16,3 +16,5 @@ media/
 .coverage
 htmlcov/
 .vscode/
+# Executavel do Tailwind (baixado, nao vai para o Git)
+tools/

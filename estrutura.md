@@ -7,10 +7,10 @@ E-commerce de uma loja física de produtos de limpeza, descartáveis e piscina. 
 
 ## 2. Stack
 - Python + Django 6.0; banco SQLite local e PostgreSQL em produção (dj-database-url).
-- Templates HTML + HTMX + JavaScript; Tailwind CSS (hoje pelo CDN de desenvolvimento, a trocar); Leaflet/OpenStreetMap no mapa de entrega.
+- Templates HTML + HTMX + JavaScript; Tailwind CSS 3 compilado pelo Tailwind CLI (o CSS gerado vai no Git; o CI confere que está em dia); Leaflet/OpenStreetMap no mapa de entrega. htmx, Leaflet e ícones Tabler vêm de CDN com versão fixa e SRI (o navegador recusa o arquivo se o conteúdo mudar).
 - Mercado Pago (Checkout Pro), Resend (e-mail da loja), Cloudinary (fotos de produto).
 - Gunicorn + WhiteNoise; deploy no Railway direto da main.
-- Testes e qualidade: pytest + pytest-django, ruff e pip-audit; CI ativo no GitHub Actions (job `lint-e-testes`: ruff, check do Django, migrações em dia, pytest com PostgreSQL e pip-audit, que avisa nos PRs comuns, bloqueia o PR que muda `requirements*.txt` e roda toda segunda-feira por agenda no workflow `auditoria-semanal.yml`).
+- Testes e qualidade: pytest + pytest-django, ruff e pip-audit; CI ativo no GitHub Actions (job `lint-e-testes`: ruff, check do Django, migrações em dia, pytest com PostgreSQL, CSS do Tailwind em dia e pip-audit, que avisa nos PRs comuns, bloqueia o PR que muda `requirements*.txt` e roda toda segunda-feira por agenda no workflow `auditoria-semanal.yml`).
 
 ## 3. Regras de negócio (estado atual; as marcadas com * mudam na auditoria)
 - Catálogo: produto pertence a uma categoria; só produtos e categorias ativos aparecem no site.
@@ -66,7 +66,9 @@ aquawoman/
 ├── core/              # settings, urls, wsgi
 ├── tests/             # testes do pytest (fumaça, configuração) e conftest
 ├── templates/         # base.html, home e telas por app (com partials do HTMX)
-├── static/            # img (logo.png), js (main.js); css existe só com .gitkeep (o Tailwind vem por CDN)
+├── static/            # img (logo.png), js (main.js), src/input.css (entrada do Tailwind), css/tailwind.css (gerado; não editar)
+├── tailwind.config.js # cores da loja e arquivos onde o Tailwind procura classes
+├── tools/             # executável do Tailwind, baixado em cada computador (fora do Git)
 ├── manage.py
 ├── requirements.txt
 ├── requirements-dev.txt  # ferramentas de desenvolvimento e CI (pytest, ruff, pip-audit)
