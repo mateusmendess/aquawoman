@@ -40,6 +40,11 @@ jobs:
       CLOUDINARY_CLOUD_NAME: nome-falso
       CLOUDINARY_API_KEY: chave-falsa-cloudinary
       CLOUDINARY_API_SECRET: segredo-falso-cloudinary
+      # Executavel do Tailwind: versao e hash (mude os dois juntos; o hash vem do
+      # sha256sums.txt do release oficial, linha tailwindcss-linux-x64).
+      # No computador (README, "Mudar o visual") use a mesma versao.
+      TAILWIND_VERSAO: "3.4.19"
+      TAILWIND_SHA256: 4af3198c015616ea7d6617974ec3d70d987ecc00c1ca8463b0a30fd65cc7c06e
 
     steps:
       - uses: actions/checkout@v7
@@ -69,6 +74,19 @@ jobs:
 
       - name: Testes (pytest)
         run: pytest
+
+      # O Railway nao roda o Tailwind: o CSS do Git e o que vai para o ar.
+      - name: CSS do Tailwind em dia
+        run: |
+          binario="$RUNNER_TEMP/tailwindcss"
+          curl -fsSL --retry 3 -o "$binario" "https://github.com/tailwindlabs/tailwindcss/releases/download/v${TAILWIND_VERSAO}/tailwindcss-linux-x64"
+          echo "${TAILWIND_SHA256}  $binario" | sha256sum -c -
+          chmod +x "$binario"
+          "$binario" -c tailwind.config.js -i static/src/input.css -o "$RUNNER_TEMP/tailwind.css" --minify
+          if ! cmp -s "$RUNNER_TEMP/tailwind.css" static/css/tailwind.css; then
+            echo "::error file=static/css/tailwind.css::CSS desatualizado: rode o comando de gerar o CSS e commite (README, 'Mudar o visual')."
+            exit 1
+          fi
 
       - name: Detectar mudanca de dependencias
         id: deps

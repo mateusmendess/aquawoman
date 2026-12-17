@@ -245,6 +245,40 @@ http://localhost:8000
 
 ---
 
+## 🎨 Mudar o visual
+
+O estilo do site é o arquivo `static/css/tailwind.css`, **gerado** pelo Tailwind e guardado no Git (a hospedagem não roda o Tailwind). Não edite esse arquivo à mão.
+
+Gere de novo sempre que mudar uma classe (em template, JavaScript ou Python), o `tailwind.config.js` (cores) ou o `static/src/input.css` (estilos próprios). Depois commite o CSS junto. Se esquecer de gerar, o CI falha.
+
+**1. Baixar o executável (só na primeira vez; a pasta `tools/` fica fora do Git)**
+
+Versão `3.4.19`, a mesma do CI. Confira o resultado do hash com o arquivo [`sha256sums.txt`](https://github.com/tailwindlabs/tailwindcss/releases/download/v3.4.19/sha256sums.txt) do release.
+
+```powershell
+# Windows (PowerShell)
+New-Item -ItemType Directory -Force tools
+curl.exe -L -o tools/tailwindcss.exe https://github.com/tailwindlabs/tailwindcss/releases/download/v3.4.19/tailwindcss-windows-x64.exe
+Get-FileHash tools/tailwindcss.exe -Algorithm SHA256
+```
+
+```bash
+# Linux
+mkdir -p tools
+curl -L -o tools/tailwindcss https://github.com/tailwindlabs/tailwindcss/releases/download/v3.4.19/tailwindcss-linux-x64
+sha256sum tools/tailwindcss
+chmod +x tools/tailwindcss
+```
+
+**2. Gerar o CSS**
+
+```bash
+# Windows (PowerShell ou Git Bash) e Linux
+tools/tailwindcss -c tailwind.config.js -i static/src/input.css -o static/css/tailwind.css --minify
+```
+
+---
+
 ## 🔮 Próximas melhorias
 
 - Avaliações e comentários nos produtos

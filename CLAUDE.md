@@ -36,6 +36,11 @@ E-commerce de uma loja física de produtos de limpeza, descartáveis e piscina. 
 - PR só de testes: prove que os testes pegam defeito com 3 mutações manuais (quebra temporária do código, ver o teste falhar, desfazer e confirmar git status limpo).
 - Sempre informe a contagem de testes (anteriores + novos) e explique a conta.
 
+## VISUAL (TAILWIND COMPILADO)
+- O site usa o static/css/tailwind.css, gerado e commitado (a hospedagem não roda o Tailwind). Mudou classe em template, JS ou Python, o tailwind.config.js ou o static/src/input.css: gere de novo e commite junto, senão o CI falha.
+- Comando (Tailwind CLI 3.4.19 em tools/, fora do Git): `tools/tailwindcss -c tailwind.config.js -i static/src/input.css -o static/css/tailwind.css --minify`. Como baixar: README, "Mudar o visual".
+- Classes precisam aparecer inteiras no código (`text-red-700`, nunca `'text-' + cor`). Estilo com @apply vai no static/src/input.css, não no template.
+
 ## VERIFICAÇÃO LOCAL
 - Só do que o PR muda, sem refazer telas intocadas. Suba o app local com banco temporário. Para telas, use o navegador e meça contraste e comportamento com valores reais, não a olho.
 - Pare servidores e apague arquivos e perfis temporários que você criou.
