@@ -6,7 +6,7 @@
 {% block content %}
 <div style="max-width: 560px; width: 100%; margin: 0 auto; padding: 32px 16px;">
 
-  <h1 class="text-xl font-semibold text-gray-800 mb-6">📦 Meus Pedidos</h1>
+  <h1 class="text-xl font-semibold text-marinho mb-6"><span aria-hidden="true">📦</span> Meus Pedidos</h1>
 
   {% if pedidos_com_steps %}
     {% for item in pedidos_com_steps %}
@@ -16,9 +16,9 @@
     {% endfor %}
   {% else %}
     <div class="bg-white rounded-2xl border border-gray-100 p-12 text-center">
-      <p class="text-4xl mb-3">📦</p>
+      <p class="text-4xl mb-3" aria-hidden="true">📦</p>
       <p class="text-gray-500 text-sm mb-4">Você ainda não fez nenhum pedido.</p>
-      <a href="/produtos/" class="bg-[#29AADF] text-white text-sm px-6 py-2 rounded-xl hover:bg-[#1A3FAA] transition">
+      <a href="/produtos/" class="bg-primary text-white text-sm px-6 py-2 rounded-xl hover:bg-marinho transition">
         Ver produtos
       </a>
     </div>

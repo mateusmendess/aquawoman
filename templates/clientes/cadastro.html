@@ -8,7 +8,7 @@
   <div class="bg-white rounded-2xl border border-gray-100 p-8">
 
     <div class="text-center mb-6">
-      <h1 class="text-xl font-semibold text-gray-800 mb-1">Criar conta</h1>
+      <h1 class="text-xl font-semibold text-marinho mb-1">Criar conta</h1>
       <p class="text-sm text-gray-500">Rápido e gratuito</p>
     </div>
 
@@ -24,38 +24,38 @@
     <form method="POST">
       {% csrf_token %}
       <div class="mb-4">
-        <label class="text-xs text-gray-500 mb-1 block">Nome completo</label>
-        <input type="text" name="nome" required
+        <label for="id_nome" class="text-xs text-gray-500 mb-1 block">Nome completo</label>
+        <input type="text" name="nome" id="id_nome" required
           class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm"
           placeholder="Seu nome completo">
       </div>
       <div class="mb-4">
-        <label class="text-xs text-gray-500 mb-1 block">Email</label>
-        <input type="email" name="email" required
+        <label for="id_email" class="text-xs text-gray-500 mb-1 block">Email</label>
+        <input type="email" name="email" id="id_email" required
           class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm"
           placeholder="seu@email.com">
       </div>
       <div class="mb-4">
-        <label class="text-xs text-gray-500 mb-1 block">Telefone / WhatsApp</label>
-        <input type="text" name="telefone"
+        <label for="id_telefone" class="text-xs text-gray-500 mb-1 block">Telefone / WhatsApp</label>
+        <input type="text" name="telefone" id="id_telefone"
           class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm"
           placeholder="(94) 9 0000-0000">
       </div>
       <div class="mb-6">
-        <label class="text-xs text-gray-500 mb-1 block">Senha</label>
-        <input type="password" name="senha" required
+        <label for="id_senha" class="text-xs text-gray-500 mb-1 block">Senha</label>
+        <input type="password" name="senha" id="id_senha" required
           class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm"
           placeholder="••••••••">
       </div>
       <button type="submit"
-        class="w-full bg-[#29AADF] text-white py-3 rounded-xl font-medium hover:bg-[#1A3FAA] transition mb-4">
+        class="w-full bg-primary text-white py-3 rounded-xl font-medium hover:bg-marinho transition mb-4">
         Criar conta
       </button>
     </form>
 
     <p class="text-sm text-gray-500 text-center">
       Já tem conta?
-      <a href="{% url 'clientes:login' %}" class="text-[#29AADF] hover:underline">Entrar</a>
+      <a href="{% url 'clientes:login' %}" class="text-primary underline hover:text-marinho">Entrar</a>
     </p>
 
   </div>

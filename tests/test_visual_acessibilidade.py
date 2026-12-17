@@ -1,0 +1,173 @@
+"""Identidade visual e acessibilidade do site da loja (pedido 15a)."""
+import re
+from html.parser import HTMLParser
+
+import pytest
+from django.contrib.auth.hashers import make_password
+from django.urls import reverse
+
+from apps.clientes.models import Cliente
+from apps.produtos.models import Categoria, Produto
+
+pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("estaticos_simples")]
+
+
+class _Leitor(HTMLParser):
+    """Guarda as tags da página com os atributos, para conferir sem depender de ordem."""
+
+    def __init__(self):
+        super().__init__()
+        self.tags = []
+
+    def handle_starttag(self, tag, attrs):
+        self.tags.append((tag, dict(attrs)))
+
+
+def _tags(html):
+    leitor = _Leitor()
+    leitor.feed(html)
+    return leitor.tags
+
+
+def _campos_sem_rotulo(html):
+    tags = _tags(html)
+    rotulados = {a.get("for") for t, a in tags if t == "label" and a.get("for")}
+    return [
+        a.get("name")
+        for t, a in tags
+        if t in ("input", "select", "textarea")
+        and a.get("type") not in ("hidden", "submit")
+        and a.get("id") not in rotulados
+    ]
+
+
+@pytest.fixture
+def produto():
+    categoria = Categoria.objects.create(nome="Limpeza", slug="limpeza")
+    return Produto.objects.create(
+        nome="Detergente Teste",
+        slug="detergente-teste",
+        descricao="Frasco 500 ml",
+        preco="2.99",
+        estoque=5,
+        categoria=categoria,
+    )
+
+
+@pytest.fixture
+def cliente_logado(client):
+    cliente = Cliente.objects.create(
+        nome="Pessoa Um", email="pessoa1@example.com", senha_hash=make_password("senha-de-teste")
+    )
+    sessao = client.session
+    sessao["cliente_id"] = cliente.id
+    sessao["cliente_nome"] = "Pessoa"
+    sessao.save()
+    return cliente
+
+
+@pytest.mark.parametrize("caminho", ["/", "/produtos/", "/carrinho/", "/login/", "/cadastro/"])
+def test_pagina_principal_tem_um_unico_h1(client, produto, caminho):
+    resposta = client.get(caminho)
+
+    assert resposta.status_code == 200
+    assert sum(1 for tag, _ in _tags(resposta.content.decode()) if tag == "h1") == 1
+
+
+@pytest.mark.parametrize("caminho", ["/minha-conta/", "/editar-conta/", "/meus-pedidos/", "/checkout/"])
+def test_paginas_do_cliente_tem_um_h1_e_campos_rotulados(client, produto, cliente_logado, caminho):
+    client.post(reverse("pedidos:carrinho_adicionar", args=[produto.id]))
+
+    resposta = client.get(caminho)
+    html = resposta.content.decode()
+
+    assert resposta.status_code == 200
+    assert sum(1 for tag, _ in _tags(html) if tag == "h1") == 1
+    assert _campos_sem_rotulo(html) == []
+
+
+@pytest.mark.parametrize("caminho", ["/produtos/", "/login/", "/cadastro/"])
+def test_campos_tem_rotulo_ligado_ao_id(client, produto, caminho):
+    assert _campos_sem_rotulo(client.get(caminho).content.decode()) == []
+
+
+@pytest.mark.parametrize("caminho", ["/", "/produtos/"])
+def test_sem_ciano_como_texto_e_logo_propria_na_barra(client, produto, caminho):
+    html = client.get(caminho).content.decode()
+    barra = html[html.index("<nav"):html.index("</nav>")]
+
+    assert not re.search(r"text-(\[#29AADF\]|ciano\b)", html, re.IGNORECASE)
+    assert "i.imgur.com" not in barra
+    assert "img/logo.png" in barra
+    assert "O segredo está na limpeza!" in barra
+
+
+def test_busca_tem_o_rotulo_visivel_ligado_ao_campo(client):
+    html = client.get("/produtos/").content.decode()
+
+    assert re.search(r'<label for="input-busca"[^>]*>\s*Buscar produto\s*</label>', html)
+    assert 'id="input-busca"' in html
+    assert 'placeholder="Ex.: detergente, copo, luva"' in html
+
+
+@pytest.mark.parametrize("caminho", ["/produtos/", "/produtos/?busca=deter"])
+def test_botao_do_produto_disponivel(client, produto, caminho):
+    html = client.get(caminho).content.decode()
+
+    assert "Adicionar ao carrinho" in html
+    assert "+ Carrinho" not in html
+
+
+def test_botoes_so_com_icone_tem_nome_e_icones_sao_decorativos(client, produto):
+    client.post(reverse("pedidos:carrinho_adicionar", args=[produto.id]))
+
+    for caminho in ["/", "/produtos/", "/carrinho/"]:
+        tags = _tags(client.get(caminho).content.decode())
+        icones = [a for t, a in tags if t == "i" and "ti " in a.get("class", "")]
+        assert icones
+        assert all(a.get("aria-hidden") == "true" for a in icones), caminho
+
+        menu = next(a for t, a in tags if t == "button" and a.get("id") == "btn-menu")
+        assert menu["aria-label"]
+        assert menu["aria-expanded"] == "false"
+        assert menu["aria-controls"] == "mobile-menu"
+
+    rotulos = {a.get("aria-label") for t, a in _tags(client.get("/carrinho/").content.decode())}
+    assert "Diminuir quantidade de Detergente Teste" in rotulos
+    assert "Aumentar quantidade de Detergente Teste" in rotulos
+
+    lista = client.get("/produtos/").content.decode()
+    limpar = next(a for t, a in _tags(lista) if a.get("id") == "btn-limpar-busca")
+    assert limpar["aria-label"] == "Limpar busca"
+
+
+def test_opcoes_do_checkout_sao_botoes_com_estado(client, produto, cliente_logado):
+    client.post(reverse("pedidos:carrinho_adicionar", args=[produto.id]))
+
+    tags = _tags(client.get("/checkout/").content.decode())
+    opcoes = [
+        (t, a) for t, a in tags
+        if {"ck-opt", "ck-pay", "ck-when"} & set(a.get("class", "").split())
+    ]
+
+    assert len(opcoes) == 7
+    assert all(t == "button" and a.get("type") == "button" for t, a in opcoes)
+    assert all(a.get("aria-pressed") in ("true", "false") for _, a in opcoes)
+
+
+def test_mensagem_de_erro_fica_fixa_com_botao_de_fechar(client):
+    resposta = client.post("/login/", {"email": "ninguem@example.com", "senha": "x"})
+    tags = _tags(resposta.content.decode())
+
+    mensagem = next(a for _, a in tags if "django-message" in a.get("class", "").split())
+    assert mensagem["role"] == "alert"
+    assert any(t == "button" and a.get("aria-label") == "Fechar mensagem" for t, a in tags)
+
+
+def test_mensagem_de_sucesso_sai_sozinha(client, cliente_logado):
+    resposta = client.get("/logout/", follow=True)
+    tags = _tags(resposta.content.decode())
+
+    mensagem = next(a for _, a in tags if "django-message" in a.get("class", "").split())
+    assert mensagem["role"] == "status"
+    assert not any(a.get("aria-label") == "Fechar mensagem" for _, a in tags)
