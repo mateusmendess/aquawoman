@@ -6,15 +6,15 @@
 
   <div class="flex items-center justify-between mb-1">
     <div>
-      <p class="font-semibold text-gray-800">Pedido #{{ pedido.id }}</p>
-      <p class="text-xs text-gray-400 mt-1">{{ pedido.criado_em|date:"d/m/Y H:i" }}</p>
+      <p class="font-semibold text-marinho">Pedido #{{ pedido.id }}</p>
+      <p class="text-xs text-gray-600 mt-1">{{ pedido.criado_em|date:"d/m/Y H:i" }}</p>
     </div>
     <span class="text-xs px-3 py-1 rounded-full font-medium
-      {% if pedido.status == 'pendente' %}bg-yellow-100 text-yellow-700
-      {% elif pedido.status == 'confirmado' %}bg-blue-100 text-blue-700
-      {% elif pedido.status == 'em_entrega' %}bg-purple-100 text-purple-700
-      {% elif pedido.status == 'entregue' %}bg-green-100 text-green-700
-      {% else %}bg-red-100 text-red-700{% endif %}">
+      {% if pedido.status == 'pendente' %}bg-yellow-100 text-yellow-800
+      {% elif pedido.status == 'confirmado' %}bg-blue-100 text-blue-800
+      {% elif pedido.status == 'em_entrega' %}bg-purple-100 text-purple-800
+      {% elif pedido.status == 'entregue' %}bg-green-100 text-green-800
+      {% else %}bg-red-100 text-red-800{% endif %}">
       {% if pedido.status == 'em_entrega' %}
         {% if pedido.forma_recebimento == 'retirada' %}Pronto para retirar{% else %}Em entrega{% endif %}
       {% elif pedido.status == 'entregue' %}
@@ -30,15 +30,15 @@
     {% for step in progress_steps %}
     <div class="flex flex-col items-center flex-1 relative">
       <div class="w-7 h-7 rounded-full flex items-center justify-center text-xs z-10
-        {% if step.done %}bg-[#29AADF] text-white
-        {% elif step.active %}bg-[#1A3FAA] text-white
-        {% else %}bg-gray-100 border border-gray-200 text-gray-400{% endif %}">
-        <i class="ti ti-{{ step.icon }}"></i>
+        {% if step.done %}bg-primary text-white
+        {% elif step.active %}bg-marinho text-white ring-2 ring-ciano
+        {% else %}bg-gray-100 border border-gray-200 text-gray-500{% endif %}">
+        <i class="ti ti-{{ step.icon }}" aria-hidden="true"></i>
       </div>
       {% if not forloop.last %}
-      <div class="absolute top-3.5 left-1/2 w-full h-px {% if step.done %}bg-[#29AADF]{% else %}bg-gray-200{% endif %} z-0" style="left: calc(50% + 14px); right: calc(-50% + 14px); width: auto;"></div>
+      <div class="absolute top-3.5 left-1/2 w-full h-px {% if step.done %}bg-ciano{% else %}bg-gray-200{% endif %} z-0" style="left: calc(50% + 14px); right: calc(-50% + 14px); width: auto;"></div>
       {% endif %}
-      <p style="font-size: 11px; color: #9ca3af; margin-top: 6px; text-align: center; line-height: 1.3; min-width: 60px;">{{ step.label }}</p>
+      <p style="font-size: 11px; color: #4b5563; margin-top: 6px; text-align: center; line-height: 1.3; min-width: 60px;">{{ step.label }}</p>
     </div>
     {% endfor %}
   </div>
@@ -49,16 +49,16 @@
     <div class="flex justify-between items-center py-2 border-b border-gray-50 last:border-0">
       <div>
         <p class="text-sm text-gray-700">{{ item.produto.nome }}</p>
-        <p class="text-xs text-gray-400">{{ item.quantidade }}x · R$ {{ item.preco_unitario }}</p>
+        <p class="text-xs text-gray-600">{{ item.quantidade }}x · R$ {{ item.preco_unitario }}</p>
       </div>
-      <p class="text-sm font-medium text-[#1A3FAA]">R$ {{ item.subtotal }}</p>
+      <p class="text-sm font-medium text-marinho">R$ {{ item.subtotal }}</p>
     </div>
     {% endfor %}
   </div>
 
   <div class="flex justify-between items-center pt-3 mt-2">
     <span class="text-xs text-gray-500">{{ pedido.get_forma_pagamento_display }} · {{ pedido.get_forma_recebimento_display }}</span>
-    <span class="font-bold text-[#1A3FAA]">R$ {{ pedido.total }}</span>
+    <span class="font-bold text-marinho">R$ {{ pedido.total }}</span>
   </div>
 
 </div>
