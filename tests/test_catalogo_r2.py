@@ -711,14 +711,15 @@ def test_barra_royal_tem_todas_sete_categorias_e_mais(client):
     assert "border-ciano" not in barra  # sem filete entre as faixas
 
 
-def test_menu_mobile_leva_as_categorias(client, cat_a):
+def test_menu_mobile_nao_leva_mais_as_categorias(client, cat_a):
+    # R2b: as categorias saíram do hambúrguer (ficam na faixa de pílulas); o menu ganhou o WhatsApp.
     _criar("Alfa", cat_a)
 
     html = client.get("/produtos/").content.decode()
     inicio = html.index('id="mobile-menu"')
     menu = html[inicio:html.index("</nav>", inicio)]
 
-    assert "Categorias" in menu and "?categoria=categoria-a" in menu
+    assert "?categoria=" not in menu and "Categorias" not in menu
 
 
 def test_item_da_categoria_atual_fica_sublinhado(client):
@@ -726,13 +727,13 @@ def test_item_da_categoria_atual_fica_sublinhado(client):
     tags = _tags(client.get("/produtos/", {"categoria": "limpeza-geral"}).content.decode())
     atuais = [
         a for t, a in tags
-        if t == "a" and a.get("href") == "/produtos/?categoria=limpeza-geral" and "decoration-2" in a.get("class", "")
+        if t == "a" and a.get("href") == "/produtos/?categoria=limpeza-geral" and a.get("aria-current") == "page"
     ]
 
     outras = [
         a for t, a in tags
         if t == "a" and "?categoria=" in a.get("href", "") and a["href"] != "/produtos/?categoria=limpeza-geral"
-        and "decoration-2" in a.get("class", "")
+        and a.get("aria-current") == "page"
     ]
 
     assert atuais  # a da barra (e a cópia dela no "Mais", usada nas telas estreitas)

@@ -1,13 +1,28 @@
-{# Tudo o que muda quando se filtra: os dois conjuntos de filtros, a contagem, a grade e o "Mostrar mais". #}
+{# Tudo o que muda quando se filtra: o caminho e o título, os dois conjuntos de filtros, a contagem, a grade e o "Mostrar mais". #}
+{% if com_titulo %}<title>{{ titulo_pagina }} — Aquawoman</title>{% endif %}
+<nav aria-label="Você está em" class="mb-2 hidden text-[13px] text-gray-700 md:block">
+  <a href="{% url 'produtos:home' %}" class="rounded underline">Início</a> <span aria-hidden="true">›</span>
+  {% if categoria_titulo %}
+  <a href="{{ url_lista }}" class="rounded underline">Produtos</a> <span aria-hidden="true">›</span> <b class="text-marinho" aria-current="page">{{ categoria_titulo }}</b>
+  {% else %}
+  <b class="text-marinho" aria-current="page">Produtos</b>
+  {% endif %}
+</nav>
+<h1 class="mb-3 text-2xl font-extrabold text-marinho md:mb-4 md:text-3xl">{{ titulo_h1 }}</h1>
+
 <details class="cartao mb-4 px-4 py-1 md:hidden">
   <summary class="flex min-h-[44px] cursor-pointer items-center gap-2 font-bold text-marinho">
     <i class="ti ti-adjustments-horizontal text-lg" aria-hidden="true"></i> Filtrar e ordenar
+    <span class="ml-auto text-sm font-bold text-gray-700">{{ total }} produto{{ total|pluralize }}</span>
   </summary>
-  <form id="filtros-m" action="{{ url_lista }}" method="get" class="pb-3 pt-2"
+  <form id="filtros-m" action="{{ url_lista }}" method="get" class="pt-2"
     hx-get="{{ url_lista }}" hx-target="#catalogo" hx-swap="innerHTML" hx-push-url="true">
     {% include 'produtos/partials/filtros_campos.html' with p='m' mostrar_ordem=True %}
-    <button type="submit" class="btn btn-primario mt-4 w-full">Aplicar</button>
-    {% if tem_filtro %}<a href="{{ url_lista }}" class="btn btn-secundario mt-2 w-full" hx-get="{{ url_lista }}" hx-target="#catalogo" hx-swap="innerHTML" hx-push-url="true">Limpar filtros</a>{% endif %}
+    {# Rodapé fixo na parte de baixo da tela enquanto o painel está aberto: não é preciso rolar tudo para aplicar. #}
+    <div class="sticky bottom-0 -mx-4 mt-3 bg-white px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 shadow-[0_-6px_12px_-6px_rgba(11,42,111,0.18)]">
+      <button type="submit" class="btn btn-primario w-full">Aplicar</button>
+      {% if tem_filtro %}<a href="{{ url_lista }}" class="btn btn-secundario mt-2 w-full" hx-get="{{ url_lista }}" hx-target="#catalogo" hx-swap="innerHTML" hx-push-url="true">Limpar filtros</a>{% endif %}
+    </div>
   </form>
 </details>
 
@@ -22,11 +37,11 @@
   </aside>
 
   <div class="min-w-0">
-    <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+    <div class="mb-4 hidden flex-wrap items-center justify-between gap-3 md:flex">
       <p class="text-sm text-gray-700">
         <b class="text-marinho">{{ total }} produto{{ total|pluralize }}</b>{% if categoria_unica %} em {{ categoria_unica }}{% endif %}{% if busca %} para “{{ busca }}”{% endif %}
       </p>
-      <div class="hidden items-center gap-2 md:flex">
+      <div class="flex items-center gap-2">
         <label for="d-ordem" class="text-sm font-bold text-marinho">Ordenar por</label>
         <select id="d-ordem" name="ordem" class="campo w-auto pr-8">
           {% for valor, rotulo in ordens %}<option value="{{ valor }}" {% if valor == ordem %}selected{% endif %}>{{ rotulo }}</option>{% endfor %}

@@ -32,13 +32,20 @@
   {% if categorias_menu %}
   <section aria-labelledby="titulo-categorias">
     <h2 id="titulo-categorias" class="text-2xl font-extrabold text-marinho mt-9 mb-4">Compre por categoria</h2>
-    <div class="flex flex-wrap gap-3">
-      {% for categoria in categorias_menu %}
-      <a href="{% url 'produtos:lista' %}?categoria={{ categoria.slug }}"
-        class="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-borda bg-white px-4 py-2 text-sm font-bold text-marinho transition hover:bg-gelo">
-        <i class="ti {{ categoria|icone_categoria }} text-xl text-primary" aria-hidden="true"></i> {{ categoria.nome }}
+    {% include 'partials/faixa_categorias.html' %}
+    <div class="hidden gap-4 md:grid md:grid-cols-6">
+      {% for categoria in categorias_menu|slice:":5" %}
+      <a href="{% url 'produtos:lista' %}?categoria={{ categoria.slug }}" data-categoria-cartao="{{ categoria.slug }}"
+        class="cartao flex min-h-[116px] flex-col items-center justify-center gap-2 px-3 py-4 text-center text-sm font-bold leading-tight text-marinho transition hover:bg-gelo hover:shadow-md">
+        <i class="ti {{ categoria|icone_categoria }} text-3xl text-primary" aria-hidden="true"></i>
+        <span class="line-clamp-3">{{ categoria.nome }}</span>
       </a>
       {% endfor %}
+      <a href="{% url 'produtos:lista' %}" data-categoria-cartao="todas"
+        class="cartao flex min-h-[116px] flex-col items-center justify-center gap-2 bg-agua px-3 py-4 text-center text-sm font-bold leading-tight text-marinho transition hover:bg-gelo hover:shadow-md">
+        <i class="ti ti-layout-grid text-3xl text-primary" aria-hidden="true"></i>
+        <span>Ver todas</span>
+      </a>
     </div>
   </section>
   {% endif %}

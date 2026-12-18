@@ -16,7 +16,7 @@ from .consultas import (
     produtos_da_loja,
     produtos_parecidos,
 )
-from .models import Produto
+from .models import Categoria, Produto
 
 POR_PAGINA = 24
 SUGESTOES_MAXIMO = 5
@@ -89,7 +89,15 @@ def lista_produtos(request):
 
     # Nome da categoria para a contagem ("15 produtos em Piscina"): com um filtro só, todo resultado é dela.
     categoria_unica = itens[0].categoria.nome if len(slugs) == 1 and itens else ''
+    # Título e caminho: uma categoria só e sem busca = o nome dela; com busca = "Resultados para"; senão "Produtos".
+    categoria_titulo = ''
+    if len(slugs) == 1 and not busca:
+        categoria_titulo = Categoria.objects.filter(slug=slugs[0], ativo=True).values_list('nome', flat=True).first() or ''
+    titulo_h1 = f'Resultados para “{busca}”' if busca else (categoria_titulo or 'Produtos')
     contexto = {
+        'titulo_h1': titulo_h1,
+        'titulo_pagina': titulo_h1,
+        'categoria_titulo': categoria_titulo,
         'produtos': itens,
         'total': total,
         'busca': busca,
@@ -106,7 +114,8 @@ def lista_produtos(request):
     if mostrar_mais:
         return render(request, 'produtos/partials/cartoes_pagina.html', contexto)
     if pedido_htmx:
-        return render(request, 'produtos/partials/catalogo.html', contexto)
+        # O htmx troca o <title> da página quando a resposta traz um.
+        return render(request, 'produtos/partials/catalogo.html', {**contexto, 'com_titulo': True})
     return render(request, 'produtos/lista.html', contexto)
 
 

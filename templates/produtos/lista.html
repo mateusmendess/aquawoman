@@ -1,14 +1,11 @@
 {% extends 'base.html' %}
 {% load static %}
 
-{% block title %}Produtos — Aquawoman{% endblock %}
+{% block title %}{{ titulo_pagina }} — Aquawoman{% endblock %}
 
 {% block content %}
-<div class="mx-auto w-full max-w-6xl px-4 py-6">
-  <nav aria-label="Você está em" class="mb-2 text-[13px] text-gray-700">
-    <a href="{% url 'produtos:home' %}" class="rounded underline">Início</a> <span aria-hidden="true">›</span> <b class="text-marinho" aria-current="page">Produtos</b>
-  </nav>
-  <h1 class="mb-4 text-3xl font-extrabold text-marinho">Produtos</h1>
+<div class="mx-auto w-full max-w-6xl px-4 py-3 md:py-6">
+  <div class="mb-3 md:hidden">{% include 'partials/faixa_categorias.html' %}</div>
 
   <div id="catalogo" hx-history-elt>
     {% include 'produtos/partials/catalogo.html' %}
