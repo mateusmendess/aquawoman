@@ -7,7 +7,7 @@ E-commerce de uma loja física de produtos de limpeza, descartáveis e piscina. 
 
 ## 2. Stack
 - Python + Django 6.0; banco SQLite local e PostgreSQL em produção (dj-database-url).
-- Templates HTML + HTMX + JavaScript; Tailwind CSS 3 compilado pelo Tailwind CLI (o CSS gerado vai no Git; o CI confere que está em dia); Leaflet/OpenStreetMap no mapa de entrega. Sistema visual (direção B, pedido R1a): fonte Nunito hospedada em `static/fonts/`; componentes reutilizáveis definidos só em `static/src/input.css` (`.btn` + `-primario/-secundario/-claro/-zap`, `.rotulo`, `.campo` (+ `.campo-erro`, `.texto-erro`), `.cartao`, `.cartao-produto`, `.alerta-ok/-erro/-info`) e tokens no `tailwind.config.js` (`fundo`, `agua`, `borda`, `campo`, `cartao`, `suave`). Telas novas usam esses componentes, não classes soltas. htmx, Leaflet e ícones Tabler vêm de CDN com versão fixa e SRI (o navegador recusa o arquivo se o conteúdo mudar).
+- Templates HTML + HTMX + JavaScript; Tailwind CSS 3 compilado pelo Tailwind CLI (o CSS gerado vai no Git; o CI confere que está em dia); Leaflet/OpenStreetMap no mapa de entrega. Sistema visual (direção B, pedido R1a): fonte Nunito hospedada em `static/fonts/`; componentes reutilizáveis definidos só em `static/src/input.css` (`.btn` + `-primario/-secundario/-claro/-zap`, `.rotulo`, `.campo` (+ `.campo-erro`, `.texto-erro`), `.cartao`, `.cartao-produto`, `.alerta-ok/-erro/-info`) e tokens no `tailwind.config.js` (`fundo`, `agua`, `borda`, `campo`, `cartao`, `suave`). Telas novas usam esses componentes, não classes soltas. htmx, Leaflet e ícones Tabler vêm de CDN com versão fixa e SRI (o navegador recusa o arquivo se o conteúdo mudar). JavaScript só em `static/js/` (pedido R1b): `main.js` (comum: menu, contador e aviso do carrinho, mensagens, `csrfToken()` lido da `<meta name="csrf-token">`), `produtos-lista.js`, `checkout.js` e `painel.js`; o HTML chama por `data-acao`, sem `<script>` inline nem `onclick`.
 - Mercado Pago (Checkout Pro), Resend (e-mail da loja), Cloudinary (fotos de produto).
 - Gunicorn + WhiteNoise; deploy no Railway direto da main.
 - Testes e qualidade: pytest + pytest-django, ruff e pip-audit; CI ativo no GitHub Actions (job `lint-e-testes`: ruff, check do Django, migrações em dia, pytest com PostgreSQL, CSS do Tailwind em dia e pip-audit, que avisa nos PRs comuns, bloqueia o PR que muda `requirements*.txt` e roda toda segunda-feira por agenda no workflow `auditoria-semanal.yml`).
@@ -66,7 +66,7 @@ aquawoman/
 ├── core/              # settings, urls, wsgi
 ├── tests/             # testes do pytest (fumaça, configuração) e conftest
 ├── templates/         # base.html, home e telas por app (com partials do HTMX)
-├── static/            # img (logo.png), js (main.js), fonts (Nunito woff2 própria + licença OFL), src/input.css (entrada do Tailwind: @font-face e componentes), css/tailwind.css (gerado; não editar)
+├── static/            # img (logo.png), js (main.js, produtos-lista.js, checkout.js, painel.js), fonts (Nunito woff2 própria + licença OFL), src/input.css (entrada do Tailwind: @font-face e componentes), css/tailwind.css (gerado; não editar)
 ├── tailwind.config.js # cores, cantos, sombra e fonte da loja; arquivos onde o Tailwind procura classes
 ├── tools/             # executável do Tailwind, baixado em cada computador (fora do Git)
 ├── manage.py

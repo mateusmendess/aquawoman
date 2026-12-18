@@ -139,7 +139,10 @@ aquawoman/
 │   ├── img/
 │   │   └── logo.png
 │   └── js/
-│       └── main.js
+│       ├── main.js
+│       ├── produtos-lista.js
+│       ├── checkout.js
+│       └── painel.js
 ├── staticfiles/                # Arquivos estáticos coletados (produção)
 ├── templates/
 │   ├── clientes/

@@ -41,6 +41,11 @@ E-commerce de uma loja física de produtos de limpeza, descartáveis e piscina. 
 - Comando (Tailwind CLI 3.4.19 em tools/, fora do Git): `tools/tailwindcss -c tailwind.config.js -i static/src/input.css -o static/css/tailwind.css --minify`. Como baixar: README, "Mudar o visual".
 - Classes precisam aparecer inteiras no código (`text-red-700`, nunca `'text-' + cor`). Estilo com @apply vai no static/src/input.css, não no template.
 
+## JAVASCRIPT (SÓ EM ARQUIVOS PRÓPRIOS)
+- JavaScript só em static/js/; nada de `<script>` com código nem `onclick`/`onchange`/`oninput` dentro das páginas (uma CSP futura vai recusá-los). Um arquivo por página: main.js (todas as páginas), produtos-lista.js, checkout.js e painel.js. Página nova com JS: arquivo novo em static/js/, carregado com `<script src="{% static 'js/x.js' %}" defer>` no `{% block extra_js %}` (fora do `{% block content %}`).
+- O HTML chama o JS por `data-acao="nome"` (argumentos em `data-valor`, `data-...`) ou por classe `js-...`; o JS escuta com delegação de eventos. Tokens e dados vão por `<meta name="csrf-token">` (função `csrfToken()` do main.js), atributos `data-` ou `{{ x|json_script:"id" }}`. Nenhum `{{ }}` ou `{% %}` dentro de arquivo .js.
+- O tests/test_js_proprio.py falha se alguém reintroduzir script inline ou onclick.
+
 ## VERIFICAÇÃO LOCAL
 - Só do que o PR muda, sem refazer telas intocadas. Suba o app local com banco temporário. Para telas, use o navegador e meça contraste e comportamento com valores reais, não a olho.
 - Pare servidores e apague arquivos e perfis temporários que você criou.
