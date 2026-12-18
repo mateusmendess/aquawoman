@@ -1,0 +1,11 @@
+{% load visual %}
+{# Faixa de categorias do celular (só abaixo de md): pílulas com rolagem horizontal. No computador vale a barra azul do base.html. #}
+{# O item ativo vem marcado do servidor (categoria_ativa) e o main.js o mantém em dia depois do htmx. #}
+<nav aria-label="Categorias" class="faixa-categorias -mx-4 overflow-x-auto px-4 pb-1 md:hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+  <div class="flex w-max snap-x gap-2">
+    <a href="{% url 'produtos:lista' %}" data-categoria="todas" class="pilula-cat" {% if categoria_ativa == '__todas__' %}aria-current="page"{% endif %}>Todas</a>
+    {% for categoria in categorias_menu %}
+    <a href="{% url 'produtos:lista' %}?categoria={{ categoria.slug }}" data-categoria="{{ categoria.slug }}" class="pilula-cat" {% if categoria_ativa == categoria.slug %}aria-current="page"{% endif %}>{{ categoria|nome_curto_categoria }}</a>
+    {% endfor %}
+  </div>
+</nav>

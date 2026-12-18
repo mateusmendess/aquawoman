@@ -7,9 +7,6 @@
 {% block og_description %}{{ meta_descricao }}{% endblock %}
 {% block og_image %}{% if og_imagem %}{{ og_imagem }}{% else %}https://i.imgur.com/zcuKAhS.png{% endif %}{% endblock %}
 
-{# No celular o botão flutuante cobriria o "Adicionar ao carrinho"; a página já tem "Perguntar sobre este produto". #}
-{% block zap_extra %}max-md:hidden{% endblock %}
-
 {% block content %}
 <div class="mx-auto w-full max-w-6xl px-4 py-6">
 

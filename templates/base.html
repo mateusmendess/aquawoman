@@ -38,13 +38,13 @@
 <body class="bg-fundo font-sans text-gray-900 min-h-screen flex flex-col">
 
   <!-- Faixa branca: logo, busca (menos na home), links e carrinho. No celular a busca fica numa linha própria. -->
-  <nav aria-label="Principal" class="bg-white border-b-[3px] border-ciano shadow-sm md:border-b-0">
+  <nav aria-label="Principal" class="bg-white border-b border-borda shadow-sm">
     <div class="max-w-6xl mx-auto px-4 py-2 flex flex-wrap md:flex-nowrap items-center gap-x-4 gap-y-2">
       <a href="/" class="order-1 flex items-center gap-2 sm:gap-3 rounded-lg">
         <img src="{% static 'img/logo.png' %}" alt="" width="500" height="500" class="h-14 w-14 md:h-[72px] md:w-[72px] shrink-0 object-contain">
         <span class="flex flex-col leading-tight">
           <span class="font-extrabold text-marinho text-base sm:text-lg tracking-wide">AQUAWOMAN</span>
-          <span class="text-gray-600 text-[11px] sm:text-xs">O segredo está na limpeza!</span>
+          <span class="hidden sm:block text-gray-600 text-xs">O segredo está na limpeza!</span>
         </span>
         <span class="sr-only">— página inicial</span>
       </a>
@@ -113,15 +113,9 @@
         <i class="ti ti-layout-dashboard text-base align-middle" aria-hidden="true"></i> Painel
       </a>
       {% endif %}
-      {% block categorias_mobile %}
-      <p class="pt-4 pb-1 text-xs font-extrabold uppercase tracking-wide text-gray-600">Categorias</p>
-      <div class="grid grid-cols-2 gap-x-3">
-        <a href="{% url 'produtos:lista' %}" class="block text-marinho text-sm font-bold py-2.5 {% if request.path == '/produtos/' and not request.GET.categoria %}underline decoration-ciano decoration-[3px] underline-offset-8{% endif %}">Todas</a>
-        {% for categoria in categorias_menu %}
-        <a href="{% url 'produtos:lista' %}?categoria={{ categoria.slug }}" class="block text-marinho text-sm font-bold py-2.5 {% if request.path == '/produtos/' and request.GET.categoria == categoria.slug %}underline decoration-ciano decoration-[3px] underline-offset-8{% endif %}">{{ categoria.nome }}</a>
-        {% endfor %}
-      </div>
-      {% endblock %}
+      <a href="{% link_whatsapp 'Olá! Vim pelo site da Aquawoman.' %}" target="_blank" rel="noopener" class="btn btn-secundario mt-3 w-full">
+        <i class="ti ti-brand-whatsapp text-lg" aria-hidden="true"></i> Falar no WhatsApp<span class="sr-only"> (abre o WhatsApp)</span>
+      </a>
     </div>
   </nav>
 
@@ -130,16 +124,16 @@
        Os nomes são compridos: abaixo de 1280 px só cabem 3 (a partir de 768 px) ou 4 (a partir de 1024 px); as outras passam para o "Mais". -->
   <nav aria-label="Categorias" class="hidden md:block bg-primary text-white">
     <div class="max-w-6xl xl:max-w-7xl mx-auto px-4 h-11 flex items-center gap-4 text-[13px] font-bold whitespace-nowrap">
-      <a href="{% url 'produtos:lista' %}" class="rounded {% if request.path == '/produtos/' and not request.GET.categoria %}underline decoration-2 underline-offset-8{% else %}hover:underline underline-offset-8{% endif %}">Todas</a>
+      <a href="{% url 'produtos:lista' %}" data-categoria="todas" class="cat-barra" {% if categoria_ativa == '__todas__' %}aria-current="page"{% endif %}>Todas</a>
       {% for categoria in categorias_menu|slice:":7" %}
-      <a href="{% url 'produtos:lista' %}?categoria={{ categoria.slug }}" class="rounded {% if forloop.counter > 4 %}hidden xl:inline{% elif forloop.counter > 3 %}hidden lg:inline{% endif %} {% if request.path == '/produtos/' and request.GET.categoria == categoria.slug %}underline decoration-2 underline-offset-8{% else %}hover:underline underline-offset-8{% endif %}">{{ categoria.nome }}</a>
+      <a href="{% url 'produtos:lista' %}?categoria={{ categoria.slug }}" data-categoria="{{ categoria.slug }}" class="cat-barra {% if forloop.counter > 4 %}hidden xl:inline{% elif forloop.counter > 3 %}hidden lg:inline{% endif %}" {% if categoria_ativa == categoria.slug %}aria-current="page"{% endif %}>{{ categoria.nome }}</a>
       {% endfor %}
       {% if categorias_menu|length > 3 %}
       <details class="relative js-menu-mais {% if categorias_menu|length <= 4 %}lg:hidden{% elif categorias_menu|length <= 7 %}xl:hidden{% endif %}">
-        <summary class="flex cursor-pointer list-none items-center gap-1 rounded hover:underline underline-offset-8">Mais <i class="ti ti-chevron-down text-base" aria-hidden="true"></i></summary>
+        <summary class="cat-barra flex cursor-pointer list-none items-center gap-1" data-categoria-mais {% for categoria in categorias_menu|slice:"7:" %}{% if categoria_ativa == categoria.slug %}aria-current="true"{% endif %}{% endfor %}>Mais <i class="ti ti-chevron-down text-base" aria-hidden="true"></i></summary>
         <div class="absolute right-0 top-full z-50 mt-1 w-72 rounded-2xl bg-white p-2 text-sm text-marinho shadow-[0_14px_30px_rgba(11,42,111,0.18)]">
           {% for categoria in categorias_menu|slice:"3:" %}
-          <a href="{% url 'produtos:lista' %}?categoria={{ categoria.slug }}" class="block rounded-xl px-3 py-2.5 hover:bg-gelo {% if forloop.counter0 == 0 %}lg:hidden{% elif forloop.counter0 < 4 %}xl:hidden{% endif %} {% if request.path == '/produtos/' and request.GET.categoria == categoria.slug %}bg-gelo underline decoration-2 underline-offset-4{% endif %}">{{ categoria.nome }}</a>
+          <a href="{% url 'produtos:lista' %}?categoria={{ categoria.slug }}" data-categoria="{{ categoria.slug }}" class="cat-mais-item block rounded-xl px-3 py-2.5 hover:bg-gelo {% if forloop.counter0 == 0 %}lg:hidden{% elif forloop.counter0 < 4 %}xl:hidden{% endif %}" {% if categoria_ativa == categoria.slug %}aria-current="page"{% endif %}>{{ categoria.nome }}</a>
           {% endfor %}
         </div>
       </details>
@@ -174,16 +168,17 @@
     <div class="max-w-6xl mx-auto px-4 py-5 flex flex-col md:flex-row items-center justify-between gap-2 text-center text-sm">
       <span><i class="ti ti-truck-delivery text-base align-middle" aria-hidden="true"></i> Entrega grátis em Parauapebas</span>
       <span>© 2026 Aquawoman · Limpeza e Descartáveis</span>
-      <a href="{% link_whatsapp %}" target="_blank" rel="noopener" class="rounded underline-offset-4 hover:underline">
+      <a href="{% link_whatsapp %}" target="_blank" rel="noopener" class="inline-flex min-h-[44px] items-center rounded underline-offset-4 hover:underline">
         <i class="ti ti-brand-whatsapp text-base align-middle" aria-hidden="true"></i> {{ LOJA.telefone_exibicao }}<span class="sr-only"> (abre o WhatsApp)</span>
       </a>
     </div>
   </footer>
 
   {% block botao_zap %}
-  <!-- Botão flutuante do WhatsApp (não aparece no checkout, no carrinho nem no painel). -->
+  <!-- Botão flutuante do WhatsApp: só do computador (md) para cima; no celular o WhatsApp fica no menu e no rodapé.
+       Não aparece no checkout, no carrinho nem no painel. -->
   <a href="{% link_whatsapp 'Olá! Vim pelo site da Aquawoman.' %}" target="_blank" rel="noopener" aria-label="Falar no WhatsApp"
-    class="fixed bottom-4 right-4 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-whatsapp text-marinho shadow-lg transition hover:brightness-95 {% block zap_extra %}{% endblock %}">
+    class="fixed bottom-4 right-4 z-40 hidden h-14 w-14 items-center justify-center rounded-full bg-whatsapp text-marinho shadow-lg transition hover:brightness-95 md:flex">
     <i class="ti ti-brand-whatsapp text-3xl" aria-hidden="true"></i>
   </a>
   {% endblock %}

@@ -9,7 +9,7 @@
     role="combobox" aria-expanded="false" aria-controls="sugestoes-{{ variante }}" aria-autocomplete="list"
     hx-get="{% url 'produtos:sugestoes' %}" hx-trigger="input changed delay:250ms" hx-target="#sugestoes-{{ variante }}"
     hx-swap="innerHTML" hx-push-url="false" hx-sync="this:replace"
-    class="campo {% if variante == 'home' %}min-h-[52px] pl-5 pr-32 text-base{% else %}pr-12{% endif %}">
+    class="campo {% if variante == 'home' %}min-h-[52px] pl-5 pr-32 text-base{% else %}min-h-[40px] border pr-12 md:min-h-[44px] md:border-2{% endif %}">
   {% if variante == 'home' %}
   <button type="submit" class="btn btn-primario absolute right-1.5 top-1/2 -translate-y-1/2 !min-h-[40px] px-6">Buscar</button>
   {% else %}

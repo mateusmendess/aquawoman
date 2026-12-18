@@ -11,7 +11,7 @@
 
   <a href="{{ produto.get_absolute_url }}" tabindex="-1" aria-hidden="true" class="block rounded-2xl">
     {% if produto.foto %}
-    <img src="{{ produto.foto.url }}" alt="" width="300" height="300" loading="lazy" class="mb-3 h-32 w-full rounded-2xl object-contain">
+    <img src="{{ produto.foto.url }}" alt="" width="300" height="300" loading="lazy" class="mb-2 h-24 w-full rounded-2xl object-contain md:mb-3 md:h-32">
     {% else %}
     <div class="foto-produto">
       <i class="ti {{ produto.categoria|icone_categoria }}" aria-hidden="true"></i>
@@ -34,7 +34,7 @@
       hx-params="none"
       hx-push-url="false"
       hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'
-      class="btn btn-primario w-full text-[13px]">
+      class="btn btn-primario w-full !min-h-[40px] text-[13px]">
       <i class="ti ti-shopping-cart-plus text-base" aria-hidden="true"></i> Adicionar<span class="sr-only"> {{ produto.nome }} ao carrinho</span>
     </button>
     {% else %}

@@ -7,7 +7,7 @@
     <input type="checkbox" id="{{ p }}-cat-{{ categoria.slug }}" name="categoria" value="{{ categoria.slug }}"
       {% if categoria.slug in categorias_selecionadas %}checked{% endif %}
       class="h-[18px] w-[18px] shrink-0 cursor-pointer accent-primary">
-    {{ categoria.nome }}
+    <span>{{ categoria.nome }} <span class="text-gray-600">({{ categoria.total }})</span></span>
   </label>
   {% endfor %}
 </fieldset>
