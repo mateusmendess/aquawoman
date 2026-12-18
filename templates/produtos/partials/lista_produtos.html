@@ -1,38 +1,37 @@
-{% load static %}
+{% load static visual %}
 
 {% if categorias_com_produtos %}
   {% for grupo in categorias_com_produtos %}
   <div class="mb-8">
-    <h2 class="text-base font-semibold text-marinho mb-4"><span aria-hidden="true">{{ grupo.categoria.icone }}</span> {{ grupo.categoria.nome }}</h2>
+    <h2 class="text-lg font-extrabold text-marinho mb-4"><i class="ti {{ grupo.categoria|icone_categoria }} text-primary" aria-hidden="true"></i> {{ grupo.categoria.nome }}</h2>
     <div class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4">
       {% for produto in grupo.produtos %}
-      <div class="bg-white rounded-xl border border-borda shadow-sm hover:shadow-md transition p-3 relative flex flex-col">
+      <div class="cartao-produto">
         {% if produto.destaque %}
-        <span class="absolute -top-3 right-3 bg-yellow-400 text-marinho font-semibold text-xs px-2 py-0.5 rounded-full shadow-sm"><span aria-hidden="true">⭐</span> Destaque</span>
+        <span class="absolute -top-3 right-3 bg-yellow-400 text-marinho font-bold text-xs px-2 py-0.5 rounded-full shadow-sm"><span aria-hidden="true">⭐</span> Destaque</span>
         {% endif %}
         {% if produto.foto %}
         <img src="{{ produto.foto.url }}" alt="{{ produto.nome }}" class="w-full h-32 object-contain mb-3">
         {% else %}
-        <div class="w-full h-32 bg-gelo rounded-lg flex items-center justify-center text-4xl mb-3">
-          {{ produto.categoria.icone }}
+        <div class="foto-produto">
+          <i class="ti {{ produto.categoria|icone_categoria }}" aria-hidden="true"></i>
         </div>
         {% endif %}
-        <p class="text-sm font-medium text-gray-800">{{ produto.nome }}</p>
+        <p class="text-sm font-bold text-gray-900">{{ produto.nome }}</p>
         <p class="text-xs text-gray-600 mb-2">{{ produto.descricao }}</p>
         <div class="mt-auto pt-2">
-          <p class="text-marinho font-extrabold mb-2">R$ {{ produto.preco|floatformat:2 }}</p>
+          <p class="text-marinho font-extrabold text-lg whitespace-nowrap mb-2">R$ {{ produto.preco|floatformat:2 }}</p>
           {% if produto.estoque > 0 %}
           <button
             hx-post="{% url 'pedidos:carrinho_adicionar' produto.id %}"
             hx-target="#carrinho-contador"
             hx-swap="outerHTML"
             hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'
-            class="w-full min-h-[40px] bg-primary text-white text-[13px] leading-tight font-semibold px-2 py-2 rounded-xl hover:bg-marinho transition">
+            class="btn btn-primario w-full text-[13px]">
             Adicionar ao carrinho
           </button>
           {% else %}
-          <button disabled
-            class="w-full min-h-[40px] bg-gray-200 text-gray-700 text-[13px] px-2 py-2 rounded-xl cursor-not-allowed">
+          <button disabled class="btn btn-primario w-full text-[13px]">
             Indisponível
           </button>
           {% endif %}
@@ -46,33 +45,32 @@
 {% else %}
   <div class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4">
     {% for produto in produtos %}
-    <div class="bg-white rounded-xl border border-borda shadow-sm hover:shadow-md transition p-3 relative flex flex-col">
+    <div class="cartao-produto">
       {% if produto.destaque %}
-      <span class="absolute -top-3 right-3 bg-yellow-400 text-marinho font-semibold text-xs px-2 py-0.5 rounded-full shadow-sm"><span aria-hidden="true">⭐</span> Destaque</span>
+      <span class="absolute -top-3 right-3 bg-yellow-400 text-marinho font-bold text-xs px-2 py-0.5 rounded-full shadow-sm"><span aria-hidden="true">⭐</span> Destaque</span>
       {% endif %}
       {% if produto.foto %}
       <img src="{{ produto.foto.url }}" alt="{{ produto.nome }}" class="w-full h-32 object-contain mb-3">
       {% else %}
-      <div class="w-full h-32 bg-gelo rounded-lg flex items-center justify-center text-4xl mb-3">
-        {{ produto.categoria.icone }}
+      <div class="foto-produto">
+        <i class="ti {{ produto.categoria|icone_categoria }}" aria-hidden="true"></i>
       </div>
       {% endif %}
-      <p class="text-sm font-medium text-gray-800">{{ produto.nome }}</p>
+      <p class="text-sm font-bold text-gray-900">{{ produto.nome }}</p>
       <p class="text-xs text-gray-600 mb-2">{{ produto.descricao }}</p>
       <div class="mt-auto pt-2">
-        <p class="text-marinho font-extrabold mb-2">R$ {{ produto.preco|floatformat:2 }}</p>
+        <p class="text-marinho font-extrabold text-lg whitespace-nowrap mb-2">R$ {{ produto.preco|floatformat:2 }}</p>
         {% if produto.estoque > 0 %}
         <button
           hx-post="{% url 'pedidos:carrinho_adicionar' produto.id %}"
           hx-target="#carrinho-contador"
           hx-swap="outerHTML"
           hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'
-          class="w-full min-h-[40px] bg-primary text-white text-[13px] leading-tight font-semibold px-2 py-2 rounded-xl hover:bg-marinho transition">
+          class="btn btn-primario w-full text-[13px]">
           Adicionar ao carrinho
         </button>
         {% else %}
-        <button disabled
-          class="w-full min-h-[40px] bg-gray-200 text-gray-700 text-[13px] px-2 py-2 rounded-xl cursor-not-allowed">
+        <button disabled class="btn btn-primario w-full text-[13px]">
           Indisponível
         </button>
         {% endif %}

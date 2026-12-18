@@ -53,7 +53,7 @@ def carrinho_adicionar(request, produto_id):
     quantidade = len(carrinho)
     response = HttpResponse(f'''
         <span id="carrinho-contador"
-              class="absolute -top-2 -right-2 bg-white text-[#1A3FAA] text-xs font-bold w-5 h-5 rounded-full flex items-center justify-center">
+              class="absolute -top-2 -right-2 bg-marinho text-white ring-2 ring-white text-xs font-bold w-5 h-5 rounded-full flex items-center justify-center">
             {quantidade}
         </span>
     ''', status=200 if coube else 409)

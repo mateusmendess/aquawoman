@@ -1,4 +1,4 @@
-<div class="bg-white rounded-2xl border border-gray-100 p-6 mb-4"
+<div class="cartao p-6 mb-4"
      id="pedido-{{ pedido.id }}"
      hx-get="/status/{{ pedido.id }}/"
      hx-trigger="every 15s"
@@ -6,10 +6,10 @@
 
   <div class="flex items-center justify-between mb-1">
     <div>
-      <p class="font-semibold text-marinho">Pedido #{{ pedido.id }}</p>
+      <p class="font-extrabold text-marinho">Pedido #{{ pedido.id }}</p>
       <p class="text-xs text-gray-600 mt-1">{{ pedido.criado_em|date:"d/m/Y H:i" }}</p>
     </div>
-    <span class="text-xs px-3 py-1 rounded-full font-medium
+    <span class="text-xs px-3 py-1 rounded-full font-bold
       {% if pedido.status == 'pendente' %}bg-yellow-100 text-yellow-800
       {% elif pedido.status == 'confirmado' %}bg-blue-100 text-blue-800
       {% elif pedido.status == 'em_entrega' %}bg-purple-100 text-purple-800
@@ -32,7 +32,7 @@
       <div class="w-7 h-7 rounded-full flex items-center justify-center text-xs z-10
         {% if step.done %}bg-primary text-white
         {% elif step.active %}bg-marinho text-white ring-2 ring-ciano
-        {% else %}bg-gray-100 border border-gray-200 text-gray-500{% endif %}">
+        {% else %}bg-gray-100 border border-gray-200 text-gray-600{% endif %}">
         <i class="ti ti-{{ step.icon }}" aria-hidden="true"></i>
       </div>
       {% if not forloop.last %}
@@ -44,21 +44,21 @@
   </div>
 
   <!-- Itens -->
-  <div class="border-t border-gray-50 pt-3">
+  <div class="border-t border-borda pt-3">
     {% for item in pedido.itens.all %}
-    <div class="flex justify-between items-center py-2 border-b border-gray-50 last:border-0">
+    <div class="flex justify-between items-center gap-3 py-2 border-b border-borda last:border-0">
       <div>
         <p class="text-sm text-gray-700">{{ item.produto.nome }}</p>
-        <p class="text-xs text-gray-600">{{ item.quantidade }}x · R$ {{ item.preco_unitario }}</p>
+        <p class="text-xs text-gray-600">{{ item.quantidade }}x · <span class="whitespace-nowrap">R$ {{ item.preco_unitario }}</span></p>
       </div>
-      <p class="text-sm font-medium text-marinho">R$ {{ item.subtotal }}</p>
+      <p class="text-sm font-bold text-marinho whitespace-nowrap">R$ {{ item.subtotal }}</p>
     </div>
     {% endfor %}
   </div>
 
   <div class="flex justify-between items-center pt-3 mt-2">
-    <span class="text-xs text-gray-500">{{ pedido.get_forma_pagamento_display }} · {{ pedido.get_forma_recebimento_display }}</span>
-    <span class="font-bold text-marinho">R$ {{ pedido.total }}</span>
+    <span class="text-xs text-gray-600">{{ pedido.get_forma_pagamento_display }} · {{ pedido.get_forma_recebimento_display }}</span>
+    <span class="font-extrabold text-marinho whitespace-nowrap">R$ {{ pedido.total }}</span>
   </div>
 
 </div>

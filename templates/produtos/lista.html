@@ -7,8 +7,8 @@
 <div class="max-w-6xl mx-auto px-4 py-8">
 
   <!-- Busca -->
-  <div class="mb-4 relative bg-white border-2 border-campo rounded-xl px-4 py-2 shadow-sm focus-within:ring-2 focus-within:ring-ciano focus-within:ring-offset-2 focus-within:ring-offset-marinho">
-    <label for="input-busca" class="block text-xs font-bold text-marinho">Buscar produto</label>
+  <div class="mb-4 relative">
+    <label for="input-busca" class="rotulo">Buscar produto</label>
     <input
       type="text"
       name="busca"
@@ -21,13 +21,13 @@
       hx-trigger="keyup changed delay:300ms"
       hx-include="[name='busca'], .cat-check:checked"
       oninput="toggleBtnLimpar(this)"
-      class="w-full bg-transparent border-0 p-0 py-0.5 text-sm pr-10 focus-visible:!ring-0 focus-visible:!ring-offset-0">
+      class="campo pr-12">
     <button
       type="button"
       id="btn-limpar-busca"
       onclick="limparBusca()"
       aria-label="Limpar busca"
-      class="absolute right-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-lg text-gray-600 hover:text-marinho transition"
+      class="absolute right-2 bottom-0.5 w-10 h-10 rounded-full text-gray-600 hover:text-marinho hover:bg-gelo transition"
       style="display:none;">
       <i class="ti ti-x text-sm" aria-hidden="true"></i>
     </button>
@@ -40,16 +40,16 @@
         type="button"
         id="btn-filtro"
         onclick="toggleFiltro()"
-        class="inline-flex items-center gap-2 border-2 border-primary text-primary text-sm font-medium px-4 py-2 rounded-full transition hover:bg-primary hover:text-white">
+        class="btn btn-secundario">
         <i class="ti ti-filter text-sm" aria-hidden="true"></i>
         <span>Todas as categorias</span>
         <i class="ti ti-chevron-down text-xs" id="icon-chevron" aria-hidden="true"></i>
       </button>
 
       <div id="dropdown-categorias"
-        class="hidden absolute top-full left-0 mt-2 bg-white border border-gray-100 rounded-xl shadow-lg z-50 min-w-[240px] p-2 max-h-80 overflow-y-auto">
+        class="hidden absolute top-full left-0 mt-2 bg-white border border-borda rounded-2xl shadow-suave z-50 min-w-[240px] p-2 max-h-80 overflow-y-auto">
         {% for categoria in categorias %}
-        <label for="cat-{{ categoria.slug }}" class="flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-gray-700 cursor-pointer hover:bg-gelo hover:text-marinho">
+        <label for="cat-{{ categoria.slug }}" class="flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-semibold text-gray-700 cursor-pointer hover:bg-gelo hover:text-marinho">
           <input
             type="checkbox"
             id="cat-{{ categoria.slug }}"
@@ -68,7 +68,7 @@
   </div>
 
   <!-- Lista de produtos -->
-  <h1 class="text-lg font-semibold mb-4 text-marinho"><span aria-hidden="true">🛒</span> Produtos</h1>
+  <h1 class="text-2xl font-extrabold mb-4 text-marinho"><span aria-hidden="true">🛒</span> Produtos</h1>
   <div id="lista-produtos">
     {% include 'produtos/partials/lista_produtos.html' %}
   </div>

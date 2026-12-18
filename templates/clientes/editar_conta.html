@@ -5,76 +5,67 @@
 
 {% block content %}
 <div style="max-width: 680px; width: 100%; margin: 0 auto; padding: 48px 16px;">
-  <div class="bg-white rounded-2xl border border-gray-100 p-8">
+  <div class="cartao p-8">
 
     <div class="mb-6">
-      <h1 class="text-xl font-semibold text-marinho mb-1">Editar dados</h1>
-      <p class="text-sm text-gray-500">O email não pode ser alterado.</p>
+      <h1 class="text-2xl font-extrabold text-marinho mb-1">Editar dados</h1>
+      <p class="text-sm text-gray-600">O email não pode ser alterado.</p>
     </div>
-
-    {% if messages %}
-    {% for message in messages %}
-    <div class="p-3 rounded-lg mb-4 text-sm
-      {% if message.tags == 'error' %}bg-red-100 text-red-800{% else %}bg-green-100 text-green-800{% endif %}">
-      {{ message }}
-    </div>
-    {% endfor %}
-    {% endif %}
 
     <form method="POST">
       {% csrf_token %}
 
       <div class="mb-4">
-        <label for="id_nome" class="text-xs text-gray-500 mb-1 block">Nome completo</label>
+        <label for="id_nome" class="rotulo">Nome completo</label>
         <input type="text" name="nome" id="id_nome"
-          class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm"
+          class="campo"
           value="{{ cliente.nome }}">
       </div>
 
       <div class="mb-4">
-        <label for="id_email" class="text-xs text-gray-500 mb-1 block">Email</label>
+        <label for="id_email" class="rotulo">Email</label>
         <input type="email" disabled id="id_email"
-          class="w-full border border-gray-100 rounded-lg px-3 py-2 text-sm bg-gray-50 text-gray-600 cursor-not-allowed"
+          class="campo"
           value="{{ cliente.email }}">
       </div>
 
       <div class="mb-6">
-        <label for="id_telefone" class="text-xs text-gray-500 mb-1 block">Telefone / WhatsApp</label>
+        <label for="id_telefone" class="rotulo">Telefone / WhatsApp</label>
         <input type="text" name="telefone" id="id_telefone"
-          class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm"
+          class="campo"
           value="{{ cliente.telefone }}">
       </div>
 
       <div class="mb-6">
-        <label for="id_endereco" class="text-xs text-gray-500 mb-1 block">Endereço de entrega</label>
+        <label for="id_endereco" class="rotulo">Endereço de entrega</label>
         <textarea name="endereco" id="id_endereco" rows="3"
-          class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm"
+          class="campo"
           placeholder="Rua, número, bairro, cidade">{{ cliente.endereco }}</textarea>
       </div>
 
-      <div class="border-t border-gray-100 pt-6 mb-4">
-        <p class="text-xs font-semibold text-gray-700 mb-4">Alterar senha <span class="text-gray-600 font-normal">(opcional)</span></p>
+      <div class="border-t border-borda pt-6 mb-4">
+        <p class="text-sm font-extrabold text-marinho mb-4">Alterar senha <span class="text-gray-600 font-normal">(opcional)</span></p>
         <div class="mb-4">
-          <label for="id_senha_atual" class="text-xs text-gray-500 mb-1 block">Senha atual</label>
+          <label for="id_senha_atual" class="rotulo">Senha atual</label>
           <input type="password" name="senha_atual" id="id_senha_atual"
-            class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm"
+            class="campo"
             placeholder="••••••••">
         </div>
         <div class="mb-6">
-          <label for="id_senha_nova" class="text-xs text-gray-500 mb-1 block">Nova senha</label>
+          <label for="id_senha_nova" class="rotulo">Nova senha</label>
           <input type="password" name="senha_nova" id="id_senha_nova"
-            class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm"
+            class="campo"
             placeholder="••••••••">
         </div>
       </div>
 
       <div class="flex gap-3">
         <a href="{% url 'clientes:minha_conta' %}"
-          class="flex-1 border border-gray-200 text-gray-600 text-sm py-3 rounded-xl text-center hover:bg-gray-50 transition">
+          class="btn btn-secundario flex-1">
           Cancelar
         </a>
         <button type="submit"
-          class="flex-1 bg-primary text-white text-sm py-3 rounded-xl font-medium hover:bg-marinho transition">
+          class="btn btn-primario flex-1">
           Salvar alterações
         </button>
       </div>
