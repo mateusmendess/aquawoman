@@ -6,39 +6,39 @@
 {% block content %}
 <div style="max-width: 560px; width: 100%; margin: 0 auto; padding: 32px 16px;">
 
-  <h1 class="text-xl font-semibold text-marinho mb-6"><span aria-hidden="true">👤</span> Minha Conta</h1>
+  <h1 class="text-2xl font-extrabold text-marinho mb-6"><span aria-hidden="true">👤</span> Minha Conta</h1>
 
-  <div class="bg-white rounded-2xl border border-gray-100 p-8 mb-6 w-full">
-    <h2 class="text-sm font-semibold text-marinho mb-4">Seus dados</h2>
+  <div class="cartao p-8 mb-6 w-full">
+    <h2 class="text-sm font-extrabold text-marinho mb-4">Seus dados</h2>
     <div class="space-y-3">
-      <div class="flex justify-between items-center py-2 border-b border-gray-50">
-        <span class="text-sm text-gray-500">Nome</span>
-        <span class="text-sm font-medium text-gray-800">{{ cliente.nome }}</span>
+      <div class="flex justify-between items-center py-2 border-b border-borda">
+        <span class="text-sm text-gray-600">Nome</span>
+        <span class="text-sm font-bold text-gray-900">{{ cliente.nome }}</span>
       </div>
-      <div class="flex justify-between items-center py-2 border-b border-gray-50">
-        <span class="text-sm text-gray-500">Email</span>
-        <span class="text-sm font-medium text-gray-800 ml-2">{{ cliente.email }}</span>
+      <div class="flex justify-between items-center py-2 border-b border-borda">
+        <span class="text-sm text-gray-600">Email</span>
+        <span class="text-sm font-bold text-gray-900 ml-2">{{ cliente.email }}</span>
       </div>
-      <div class="flex justify-between items-center py-2 border-b border-gray-50">
-        <span class="text-sm text-gray-500">Telefone</span>
-        <span class="text-sm font-medium text-gray-800">{{ cliente.telefone|default:"Não informado" }}</span>
+      <div class="flex justify-between items-center py-2 border-b border-borda">
+        <span class="text-sm text-gray-600">Telefone</span>
+        <span class="text-sm font-bold text-gray-900">{{ cliente.telefone|default:"Não informado" }}</span>
       </div>
-      <div class="flex justify-between items-center py-2 border-b border-gray-50">
-        <span class="text-sm text-gray-500">Endereço</span>
-        <span class="text-sm font-medium text-gray-800 ml-2 text-right">{{ cliente.endereco|default:"Não informado" }}</span>
+      <div class="flex justify-between items-center py-2 border-b border-borda">
+        <span class="text-sm text-gray-600">Endereço</span>
+        <span class="text-sm font-bold text-gray-900 ml-2 text-right">{{ cliente.endereco|default:"Não informado" }}</span>
       </div>
     </div>
   </div>
 
   <div class="flex flex-col gap-2">
-    <a href="/meus-pedidos/" class="w-full bg-primary text-white text-sm py-2.5 rounded-xl text-center hover:bg-marinho transition font-medium">
+    <a href="/meus-pedidos/" class="btn btn-primario w-full">
       Ver meus pedidos
     </a>
     <div class="flex gap-2">
-      <a href="{% url 'clientes:editar_conta' %}" class="flex-1 border border-gray-200 text-gray-600 text-sm py-2.5 rounded-xl text-center hover:bg-gray-50 transition">
+      <a href="{% url 'clientes:editar_conta' %}" class="btn btn-secundario flex-1">
         Editar dados
       </a>
-      <a href="{% url 'clientes:logout' %}" class="flex-1 border border-gray-200 text-gray-600 text-sm py-2.5 rounded-xl text-center hover:bg-gray-50 transition">
+      <a href="{% url 'clientes:logout' %}" class="btn btn-secundario flex-1">
         Sair
       </a>
     </div>

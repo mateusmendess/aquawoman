@@ -3,15 +3,74 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Fonte Nunito (pesos 400, 700 e 800, latin), hospedada no próprio site.
+   Pacote @fontsource/nunito 5.3.1; licença em static/fonts/LICENSE-Nunito.txt.
+   O caminho é relativo a este CSS (static/css/): o collectstatic troca pelos nomes com hash. */
+@font-face {
+  font-family: 'Nunito'; font-style: normal; font-weight: 400; font-display: swap;
+  src: url('../fonts/nunito-latin-400-normal.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Nunito'; font-style: normal; font-weight: 700; font-display: swap;
+  src: url('../fonts/nunito-latin-700-normal.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Nunito'; font-style: normal; font-weight: 800; font-display: swap;
+  src: url('../fonts/nunito-latin-800-normal.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/* Componentes do sistema visual (direção B, pedido R1a). Os próximos pedidos só usam estes. */
+@layer components {
+  /* Botões: pílula, altura mínima de 42 px, texto em negrito. Combine .btn com uma variação. */
+  .btn {
+    @apply inline-flex min-h-[42px] cursor-pointer items-center justify-center gap-2 rounded-full border-2 border-transparent px-5 py-2 text-center text-sm font-bold leading-tight transition;
+  }
+  .btn-primario { @apply bg-primary text-white hover:bg-marinho; }
+  .btn-secundario { @apply border-primary bg-white text-primary hover:bg-gelo; }
+  .btn-claro { @apply bg-white text-marinho hover:bg-gelo; }
+  .btn-zap { @apply bg-whatsapp text-marinho hover:brightness-95; }
+  /* Desativado: fundo cinza, texto #4B5563 (gray-600). Vem depois das variações para vencer o hover. */
+  .btn:disabled, .btn[aria-disabled="true"] {
+    @apply cursor-not-allowed border-gray-200 bg-gray-200 text-gray-600 hover:bg-gray-200 hover:text-gray-600 hover:brightness-100;
+  }
+
+  /* Campos: borda de 2 px, pílula (uma linha) ou 16 px (área de texto), altura mínima de 44 px. */
+  .rotulo { @apply mb-1 block text-sm font-bold text-marinho; }
+  .campo {
+    @apply block min-h-[44px] w-full rounded-full border-2 border-campo bg-white px-4 py-2 text-sm text-gray-900;
+  }
+  textarea.campo { @apply rounded-2xl; }
+  .campo-erro { @apply border-red-700; }
+  .texto-erro { @apply mt-1 text-sm font-semibold text-red-700; }
+  .campo:disabled { @apply cursor-not-allowed border-gray-200 bg-gray-100 text-gray-600; }
+
+  /* Cartões. */
+  .cartao { @apply rounded-cartao border border-borda bg-white shadow-suave; }
+  .cartao-produto { @apply cartao relative flex flex-col p-3 transition hover:shadow-md; }
+  /* Área do ícone provisório quando o produto não tem foto. */
+  .foto-produto { @apply mb-3 flex h-32 w-full items-center justify-center rounded-2xl bg-agua text-5xl text-primary; }
+
+  /* Mensagens: fundo claro, borda e texto escuros, ícone à esquerda. */
+  .alerta { @apply flex items-start gap-2 rounded-2xl border px-3 py-2.5 text-sm font-semibold; }
+  .alerta > i { @apply mt-px text-lg; }
+  .alerta-ok { background-color: #ecfdf3; border-color: #86d3a3; color: #14532d; }
+  .alerta-erro { background-color: #fef2f2; border-color: #f1a3a3; color: #7f1d1d; }
+  .alerta-info { background-color: #eef4ff; border-color: #a9c0ee; color: theme('colors.marinho'); }
+}
+
 /* Estilos do site todo. Ficam depois das utilities para vencer as classes do HTML. */
 a:focus-visible, button:focus-visible, input:focus-visible,
 select:focus-visible, textarea:focus-visible {
   @apply outline-none ring-2 ring-ciano ring-offset-2 ring-offset-marinho;
 }
 input::placeholder, textarea::placeholder { @apply text-gray-600; }
-/* O contador volta do servidor com outras classes; o id garante a cor. */
-#carrinho-contador, #carrinho-contador-mobile { @apply bg-marinho text-white ring-2 ring-white; }
+
+/* O script do checkout troca as classes dos botões "Confirmar pedido"; o id mantém o visual dos componentes. */
+#btn-confirmar, #btn-confirmar-mobile { @apply btn btn-primario w-full; }
 
 /* Botões de escolha do checkout. */
-.ck-opt, .ck-pay, .ck-when { border: 0.5px solid #e5e7eb; border-radius: 8px; padding: 8px 4px; text-align: center; cursor: pointer; transition: all .15s; }
-.ck-opt.active, .ck-pay.active, .ck-when.active { border: 1.5px solid theme('colors.primary'); background: theme('colors.gelo'); }
+.ck-opt, .ck-pay, .ck-when { border: 2px solid theme('colors.campo'); background: #fff; border-radius: 16px; padding: 8px 4px; text-align: center; cursor: pointer; transition: all .15s; }
+.ck-opt.active, .ck-pay.active, .ck-when.active { border-color: theme('colors.primary'); background: theme('colors.gelo'); }

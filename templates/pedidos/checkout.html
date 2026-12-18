@@ -6,13 +6,13 @@
 {% block content %}
 <div class="max-w-3xl mx-auto px-4 py-8">
 
-  <h1 class="text-xl font-semibold text-marinho mb-6"><span aria-hidden="true">📋</span> Finalizar Pedido</h1>
+  <h1 class="text-2xl font-extrabold text-marinho mb-6"><span aria-hidden="true">📋</span> Finalizar Pedido</h1>
 
   <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
 
     <!-- Formulário -->
-    <div class="bg-white rounded-2xl border border-gray-100 p-6">
-      <h2 class="text-sm font-semibold text-marinho mb-4">Seus dados</h2>
+    <div class="cartao p-6">
+      <h2 class="text-sm font-extrabold text-marinho mb-4">Seus dados</h2>
 
       <form method="POST" id="form-checkout">
         {% csrf_token %}
@@ -21,33 +21,33 @@
         <input type="hidden" name="forma_pagamento_tipo" id="input-forma-pagamento-tipo" value="dinheiro">
 
         <div class="mb-4">
-          <label for="input-nome" class="text-xs text-gray-500 mb-1 block">Nome completo</label>
+          <label for="input-nome" class="rotulo">Nome completo</label>
           <input type="text" name="nome" id="input-nome" required
-            class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm"
+            class="campo"
             placeholder="Seu nome completo"
             value="{{ cliente.nome }}">
         </div>
 
         <div class="mb-4">
-          <label for="input-telefone" class="text-xs text-gray-500 mb-1 block">Telefone / WhatsApp</label>
+          <label for="input-telefone" class="rotulo">Telefone / WhatsApp</label>
           <input type="text" name="telefone" id="input-telefone" required
-            class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm"
+            class="campo"
             placeholder="(94) 9 0000-0000"
             value="{{ cliente.telefone }}">
         </div>
 
         <!-- Como quer receber -->
         <div class="mb-4">
-          <p class="text-xs text-gray-500 mb-2" id="lbl-recebimento">Como quer receber?</p>
+          <p class="rotulo" id="lbl-recebimento">Como quer receber?</p>
           <div class="grid grid-cols-2 gap-2" role="group" aria-labelledby="lbl-recebimento">
             <button type="button" class="ck-opt active flex flex-col items-center" aria-pressed="true" onclick="selecionarRecebimento(this, 'entrega')">
               <span class="block text-lg mb-1" aria-hidden="true">🚚</span>
-              <span class="block text-xs font-medium text-gray-700">Entrega em casa</span>
+              <span class="block text-xs font-bold text-gray-800">Entrega em casa</span>
               <span class="block text-xs text-gray-600">No seu endereço</span>
             </button>
             <button type="button" class="ck-opt flex flex-col items-center" aria-pressed="false" onclick="selecionarRecebimento(this, 'retirada')">
               <span class="block text-lg mb-1" aria-hidden="true">🏪</span>
-              <span class="block text-xs font-medium text-gray-700">Retirada na loja</span>
+              <span class="block text-xs font-bold text-gray-800">Retirada na loja</span>
               <span class="block text-xs text-gray-600">Você busca na loja</span>
             </button>
           </div>
@@ -55,21 +55,20 @@
 
         <!-- Endereço de entrega -->
         <div class="mb-4" id="campo-endereco">
-          <label for="input-endereco" class="text-xs text-gray-500 mb-1 block">Endereço de entrega</label>
+          <label for="input-endereco" class="rotulo">Endereço de entrega</label>
           <textarea name="endereco" id="input-endereco" rows="3"
-            class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm mb-2"
+            class="campo mb-2"
             placeholder="Rua, número, bairro, cidade">{{ cliente.endereco }}</textarea>
 
           <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-            <button type="button" id="btn-abrir-mapa" onclick="toggleMapa()"
-              style="display:inline-flex; align-items:center; gap:6px; background:#f3f4f6; border:0.5px solid #e5e7eb; border-radius:8px; padding:6px 12px; font-size:12px; font-weight:500; color:#374151; cursor:pointer;">
-              <i class="ti ti-map-pin text-primary" style="font-size:14px;" aria-hidden="true"></i>
+            <button type="button" id="btn-abrir-mapa" onclick="toggleMapa()" class="btn btn-secundario text-xs !min-h-[36px] !px-3 !py-1">
+              <i class="ti ti-map-pin" style="font-size:14px;" aria-hidden="true"></i>
               Selecionar no mapa
             </button>
-            <span id="pin-badge" style="display:none; align-items:center; gap:6px; background:#EAF3DE; color:#3B6D11; font-size:11px; font-weight:500; padding:4px 10px; border-radius:20px;">
+            <span id="pin-badge" style="display:none;" class="items-center gap-1.5 bg-green-100 text-green-900 text-xs font-bold px-3 py-1 rounded-full">
               <i class="ti ti-map-pin" style="font-size:13px;" aria-hidden="true"></i>
               Local marcado no mapa
-              <button type="button" onclick="removerPin()" style="background:none;border:none;cursor:pointer;color:#3B6D11;font-size:11px;padding:0;margin-left:4px;"><span aria-hidden="true">✕</span> remover</button>
+              <button type="button" onclick="removerPin()" class="ml-1 text-xs font-bold underline"><span aria-hidden="true">✕</span> remover</button>
             </span>
           </div>
 
@@ -78,7 +77,7 @@
               data-lat="{{ cliente_lat }}"
               data-lng="{{ cliente_lng }}"
               data-tem-localizacao="{% if cliente.latitude and cliente.longitude %}1{% else %}0{% endif %}"
-              style="height:220px; border-radius:8px; border:1px solid #e5e7eb; z-index:0;"></div>
+              style="height:220px; border-radius:16px; border:1px solid #CFE6F4; z-index:0;"></div>
             <p class="text-xs text-gray-600 mt-2">Clique no mapa para marcar o local de entrega</p>
           </div>
         </div>
@@ -90,14 +89,13 @@
               <i class="ti ti-building-store text-primary" style="font-size:16px;" aria-hidden="true"></i>
             </div>
             <div>
-              <p style="font-size:13px; font-weight:500; color:#1f2937; margin:0;">Retirada na loja</p>
-              <p style="font-size:11px; color:#6b7280; margin:0;">Av. dos Ipês, nº 4 — Cidade Jardim, Parauapebas</p>
+              <p style="font-size:13px; font-weight:700; color:#1f2937; margin:0;">Retirada na loja</p>
+              <p style="font-size:12px; color:#4b5563; margin:0;">Av. dos Ipês, nº 4 — Cidade Jardim, Parauapebas</p>
             </div>
           </div>
-          <div id="mapa-retirada" style="height:160px; border-radius:8px; border:1px solid #e5e7eb; margin-bottom:10px; z-index:0;"></div>
-          <a href="https://www.google.com/maps/dir//-6.066532,-49.866094" target="_blank"
-            class="bg-primary text-white hover:bg-marinho"
-            style="display:flex; align-items:center; justify-content:center; gap:8px; padding:10px; border-radius:10px; text-decoration:none; font-size:13px; font-weight:500;">
+          <div id="mapa-retirada" style="height:160px; border-radius:16px; border:1px solid #CFE6F4; margin-bottom:10px; z-index:0;"></div>
+          <a href="https://www.google.com/maps/dir//-6.066532,-49.866094" target="_blank" rel="noopener"
+            class="btn btn-primario w-full">
             <i class="ti ti-brand-google-maps" style="font-size:15px;" aria-hidden="true"></i>
             Como chegar — Google Maps
           </a>
@@ -105,21 +103,21 @@
 
         <!-- Como quer pagar -->
         <div class="mb-4">
-          <p class="text-xs text-gray-500 mb-2" id="lbl-pagamento">Como quer pagar?</p>
+          <p class="rotulo" id="lbl-pagamento">Como quer pagar?</p>
           <div class="grid grid-cols-3 gap-2" role="group" aria-labelledby="lbl-pagamento">
             <button type="button" class="ck-pay active flex flex-col items-center" aria-pressed="true" onclick="selecionarPagamento(this, 'dinheiro')">
               <span class="block text-lg mb-1" aria-hidden="true">💵</span>
-              <span class="block text-xs font-medium text-gray-700">Dinheiro</span>
+              <span class="block text-xs font-bold text-gray-800">Dinheiro</span>
               <span class="block text-xs text-gray-600 quando-sub">Na entrega</span>
             </button>
             <button type="button" class="ck-pay flex flex-col items-center" aria-pressed="false" onclick="selecionarPagamento(this, 'pix')">
               <span class="block text-lg mb-1" aria-hidden="true">📱</span>
-              <span class="block text-xs font-medium text-gray-700">Pix</span>
+              <span class="block text-xs font-bold text-gray-800">Pix</span>
               <span class="block text-xs text-gray-600 quando-sub">Online ou na entrega</span>
             </button>
             <button type="button" class="ck-pay flex flex-col items-center" aria-pressed="false" onclick="selecionarPagamento(this, 'cartao')">
               <span class="block text-lg mb-1" aria-hidden="true">💳</span>
-              <span class="block text-xs font-medium text-gray-700">Cartão</span>
+              <span class="block text-xs font-bold text-gray-800">Cartão</span>
               <span class="block text-xs text-gray-600 quando-sub">Online ou na entrega</span>
             </button>
           </div>
@@ -127,11 +125,11 @@
 
         <!-- Quando pagar -->
         <div class="mb-2 hidden" id="quando-pagar">
-          <p class="text-xs text-gray-500 mb-2" id="lbl-quando">Quando quer pagar?</p>
+          <p class="rotulo" id="lbl-quando">Quando quer pagar?</p>
           <div class="grid grid-cols-2 gap-2" role="group" aria-labelledby="lbl-quando">
             <button type="button" class="ck-when active flex flex-col items-center" aria-pressed="true" onclick="selecionarQuando(this, 'agora')">
               <span class="block text-lg mb-1" aria-hidden="true">⚡</span>
-              <span class="block text-xs font-medium text-gray-700">Agora online</span>
+              <span class="block text-xs font-bold text-gray-800">Agora online</span>
               <span class="block text-xs text-gray-600">Confirmação mais rápida</span>
             </button>
             <button type="button" class="ck-when flex flex-col items-center" aria-pressed="false" onclick="selecionarQuando(this, 'depois')">
@@ -146,7 +144,7 @@
         <!-- Botão visível só no desktop -->
         <div class="hidden md:block">
           <button type="button" id="btn-confirmar" onclick="confirmarPedido()"
-            class="w-full bg-primary text-white py-3 rounded-xl font-medium hover:bg-marinho transition">
+            class="btn btn-primario w-full">
             Confirmar pedido →
           </button>
           <p class="text-xs text-gray-600 text-center mt-2" id="info-btn-desktop">Você paga em dinheiro na hora da entrega</p>
@@ -157,31 +155,31 @@
 
     <!-- Resumo do pedido -->
     <div>
-      <div class="bg-white rounded-2xl border border-gray-100 p-6 mb-4">
-        <h2 class="text-sm font-semibold text-marinho mb-4">Resumo do pedido</h2>
+      <div class="cartao p-6 mb-4">
+        <h2 class="text-sm font-extrabold text-marinho mb-4">Resumo do pedido</h2>
         {% for item in carrinho %}
-        <div class="flex justify-between items-center py-2 border-b border-gray-50 last:border-0">
+        <div class="flex justify-between items-center gap-3 py-2 border-b border-borda last:border-0">
           <div>
-            <p class="text-sm text-gray-700">{{ item.produto.nome }}</p>
-            <p class="text-xs text-gray-600">{{ item.quantidade }}x · R$ {{ item.preco|floatformat:2 }}</p>
+            <p class="text-sm text-gray-800">{{ item.produto.nome }}</p>
+            <p class="text-xs text-gray-600">{{ item.quantidade }}x · <span class="whitespace-nowrap">R$ {{ item.preco|floatformat:2 }}</span></p>
           </div>
-          <p class="text-sm font-medium text-marinho">R$ {{ item.subtotal|floatformat:2 }}</p>
+          <p class="text-sm font-bold text-marinho whitespace-nowrap">R$ {{ item.subtotal|floatformat:2 }}</p>
         </div>
         {% endfor %}
         <div class="flex justify-between items-center pt-3 mt-2">
-          <span class="text-sm font-semibold text-gray-700">Total</span>
-          <span class="text-lg font-bold text-marinho">R$ {{ total|floatformat:2 }}</span>
+          <span class="text-sm font-bold text-gray-800">Total</span>
+          <span class="text-lg font-extrabold text-marinho whitespace-nowrap">R$ {{ total|floatformat:2 }}</span>
         </div>
 
         <!-- Botão visível só no mobile -->
         <div class="md:hidden mt-4">
           <button type="button" id="btn-confirmar-mobile" onclick="confirmarPedido()"
-            class="w-full bg-primary text-white py-3 rounded-xl font-medium hover:bg-marinho transition">
+            class="btn btn-primario w-full">
             Confirmar pedido →
           </button>
         </div>
       </div>
-      <a href="/carrinho" class="block text-center text-sm text-primary hover:underline">
+      <a href="/carrinho" class="block text-center text-sm font-bold text-primary hover:underline">
         ← Voltar ao carrinho
       </a>
     </div>

@@ -6,19 +6,19 @@
 {% block content %}
 <div style="max-width: 560px; width: 100%; margin: 0 auto; padding: 32px 16px;">
 
-  <h1 class="text-xl font-semibold text-marinho mb-6"><span aria-hidden="true">🛒</span> Meu Carrinho</h1>
+  <h1 class="text-2xl font-extrabold text-marinho mb-6"><span aria-hidden="true">🛒</span> Meu Carrinho</h1>
 
-  <div class="bg-white rounded-2xl border border-gray-100 overflow-hidden mb-4 w-full">
+  <div class="cartao overflow-hidden mb-4 w-full">
     <div id="itens-carrinho">
       {% include 'pedidos/partials/itens_carrinho.html' %}
     </div>
   </div>
 
   <div class="flex flex-col gap-2">
-    <a href="{% url 'pedidos:checkout' %}" class="w-full bg-primary text-white text-sm py-2.5 rounded-xl text-center hover:bg-marinho transition font-medium">
+    <a href="{% url 'pedidos:checkout' %}" class="btn btn-primario w-full">
       Finalizar pedido →
     </a>
-    <a href="/produtos/" class="w-full border border-primary text-primary text-sm py-2.5 rounded-xl text-center hover:bg-gelo transition">
+    <a href="/produtos/" class="btn btn-secundario w-full">
       Continuar comprando
     </a>
   </div>

@@ -29,43 +29,43 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin="anonymous"></script>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2.47.0/tabler-icons.min.css" integrity="sha384-PwEnNZvp50/uDLtKrd1s2D4Xe/y+fCVtEigigjik/PgHlDXUF1uJ32m7guk/XWYV" crossorigin="anonymous">
   <!-- Tailwind compilado. Fica depois dos CSS de fora, como o CDN fazia. Ver README, "Mudar o visual". -->
-  <link rel="stylesheet" href="{% static 'css/tailwind.css' %}?v=1">
+  <link rel="stylesheet" href="{% static 'css/tailwind.css' %}?v=2">
   {% block extra_head %}{% endblock %}
 </head>
-<body class="bg-gray-50 min-h-screen flex flex-col">
+<body class="bg-fundo font-sans text-gray-900 min-h-screen flex flex-col">
 
-  <nav class="bg-primary border-b-4 border-ciano shadow-md">
+  <nav class="bg-white border-b-[3px] border-ciano shadow-sm">
     <div class="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between gap-2">
       <a href="/" class="flex items-center gap-2 sm:gap-3 rounded-lg">
-        <span class="bg-white rounded-lg p-0.5 flex shrink-0">
+        <span class="bg-white rounded-xl p-0.5 flex shrink-0">
           <img src="{% static 'img/logo.png' %}" alt="Aquawoman" class="h-10 w-10 object-contain">
         </span>
         <span class="flex flex-col leading-tight">
-          <span class="font-bold text-white text-base sm:text-lg tracking-wide" style="font-family: Georgia, serif;">AQUAWOMAN</span>
-          <span class="text-ceu text-[11px] sm:text-xs">O segredo está na limpeza!</span>
+          <span class="font-extrabold text-marinho text-base sm:text-lg tracking-wide">AQUAWOMAN</span>
+          <span class="text-gray-600 text-[11px] sm:text-xs">O segredo está na limpeza!</span>
         </span>
       </a>
 
       <!-- Desktop -->
       <div class="hidden md:flex items-center gap-4 lg:gap-6">
-        <a href="/" class="text-white text-sm border-b-[3px] pb-1 {% if request.path == '/' %}border-ciano{% else %}border-transparent hover:border-white/60{% endif %}" {% if request.path == '/' %}aria-current="page"{% endif %}>Início</a>
-        <a href="/produtos/" class="text-white text-sm border-b-[3px] pb-1 {% if request.path == '/produtos/' %}border-ciano{% else %}border-transparent hover:border-white/60{% endif %}" {% if request.path == '/produtos/' %}aria-current="page"{% endif %}>Produtos</a>
-        <a href="/meus-pedidos/" class="text-white text-sm border-b-[3px] pb-1 {% if request.path == '/meus-pedidos/' %}border-ciano{% else %}border-transparent hover:border-white/60{% endif %}" {% if request.path == '/meus-pedidos/' %}aria-current="page"{% endif %}>Meus Pedidos</a>
+        <a href="/" class="text-marinho text-sm font-bold border-b-[3px] pb-1 {% if request.path == '/' %}border-ciano{% else %}border-transparent hover:border-ciano/60{% endif %}" {% if request.path == '/' %}aria-current="page"{% endif %}>Início</a>
+        <a href="/produtos/" class="text-marinho text-sm font-bold border-b-[3px] pb-1 {% if request.path == '/produtos/' %}border-ciano{% else %}border-transparent hover:border-ciano/60{% endif %}" {% if request.path == '/produtos/' %}aria-current="page"{% endif %}>Produtos</a>
+        <a href="/meus-pedidos/" class="text-marinho text-sm font-bold border-b-[3px] pb-1 {% if request.path == '/meus-pedidos/' %}border-ciano{% else %}border-transparent hover:border-ciano/60{% endif %}" {% if request.path == '/meus-pedidos/' %}aria-current="page"{% endif %}>Meus Pedidos</a>
         {% if request.session.cliente_id %}
-        <a href="/minha-conta/" class="text-white text-sm border-b-[3px] pb-1 {% if request.path == '/minha-conta/' %}border-ciano{% else %}border-transparent hover:border-white/60{% endif %}" {% if request.path == '/minha-conta/' %}aria-current="page"{% endif %}><i class="ti ti-user text-base align-middle" aria-hidden="true"></i> {{ request.session.cliente_nome }}</a>
+        <a href="/minha-conta/" class="text-marinho text-sm font-bold border-b-[3px] pb-1 {% if request.path == '/minha-conta/' %}border-ciano{% else %}border-transparent hover:border-ciano/60{% endif %}" {% if request.path == '/minha-conta/' %}aria-current="page"{% endif %}><i class="ti ti-user text-base align-middle" aria-hidden="true"></i> {{ request.session.cliente_nome }}</a>
         {% else %}
-        <a href="/login/" class="text-white text-sm border-b-[3px] border-transparent pb-1 hover:border-white/60">
+        <a href="/login/" class="text-marinho text-sm font-bold border-b-[3px] pb-1 border-transparent hover:border-ciano/60">
           <i class="ti ti-user text-base align-middle" aria-hidden="true"></i> Entrar
         </a>
         {% endif %}
         {% if request.user.is_staff %}
-        <a href="/painel/" class="text-white text-sm border-b-[3px] border-transparent pb-1 hover:border-white/60">
+        <a href="/painel/" class="text-marinho text-sm font-bold border-b-[3px] pb-1 border-transparent hover:border-ciano/60">
           <i class="ti ti-layout-dashboard text-base align-middle" aria-hidden="true"></i> Painel
         </a>
         {% endif %}
-        <a href="/carrinho" class="bg-white text-marinho text-sm font-bold px-4 py-2 rounded-lg flex items-center gap-2 relative hover:bg-gelo transition">
+        <a href="/carrinho" class="bg-primary text-white text-sm font-bold px-4 py-2 rounded-full flex items-center gap-2 relative hover:bg-marinho transition">
           <i class="ti ti-shopping-cart text-base" aria-hidden="true"></i> Carrinho
-          <span id="carrinho-contador" class="absolute -top-2 -right-2 bg-marinho text-white text-xs font-bold w-5 h-5 rounded-full flex items-center justify-center">
+          <span id="carrinho-contador" class="absolute -top-2 -right-2 bg-marinho text-white ring-2 ring-white text-xs font-bold w-5 h-5 rounded-full flex items-center justify-center">
             {{ quantidade_carrinho|default:0 }}
           </span>
         </a>
@@ -73,14 +73,14 @@
 
       <!-- Mobile -->
       <div class="flex md:hidden items-center gap-2">
-        <a href="/carrinho" class="bg-white text-marinho text-sm font-bold px-3 py-2 rounded-lg flex items-center gap-1 relative hover:bg-gelo transition">
+        <a href="/carrinho" class="bg-primary text-white text-sm font-bold px-3 py-2 rounded-full flex items-center gap-1 relative hover:bg-marinho transition">
           <i class="ti ti-shopping-cart text-base" aria-hidden="true"></i>
           <span class="sr-only">Carrinho, itens:</span>
-          <span id="carrinho-contador-mobile" class="absolute -top-2 -right-2 bg-marinho text-white text-xs font-bold w-5 h-5 rounded-full flex items-center justify-center">
+          <span id="carrinho-contador-mobile" class="absolute -top-2 -right-2 bg-marinho text-white ring-2 ring-white text-xs font-bold w-5 h-5 rounded-full flex items-center justify-center">
             {{ quantidade_carrinho|default:0 }}
           </span>
         </a>
-        <button type="button" id="btn-menu" onclick="toggleMenu()" class="text-white p-2 rounded-lg"
+        <button type="button" id="btn-menu" onclick="toggleMenu()" class="text-marinho p-2 rounded-lg"
           aria-label="Menu" aria-expanded="false" aria-controls="mobile-menu">
           <i class="ti ti-menu-2 text-2xl" aria-hidden="true"></i>
         </button>
@@ -88,19 +88,19 @@
     </div>
 
     <!-- Menu mobile -->
-    <div id="mobile-menu" class="hidden md:hidden bg-marinho px-4 pb-4">
-      <a href="/" class="block text-white text-sm py-3 border-b border-white/10 {% if request.path == '/' %}font-semibold underline decoration-ciano decoration-[3px] underline-offset-8{% endif %}" {% if request.path == '/' %}aria-current="page"{% endif %}>Início</a>
-      <a href="/produtos/" class="block text-white text-sm py-3 border-b border-white/10 {% if request.path == '/produtos/' %}font-semibold underline decoration-ciano decoration-[3px] underline-offset-8{% endif %}" {% if request.path == '/produtos/' %}aria-current="page"{% endif %}>Produtos</a>
-      <a href="/meus-pedidos/" class="block text-white text-sm py-3 border-b border-white/10 {% if request.path == '/meus-pedidos/' %}font-semibold underline decoration-ciano decoration-[3px] underline-offset-8{% endif %}" {% if request.path == '/meus-pedidos/' %}aria-current="page"{% endif %}>Meus Pedidos</a>
+    <div id="mobile-menu" class="hidden md:hidden bg-white px-4 pb-4 border-t border-borda">
+      <a href="/" class="block text-marinho text-sm font-bold py-3 border-b border-borda {% if request.path == '/' %}underline decoration-ciano decoration-[3px] underline-offset-8{% endif %}" {% if request.path == '/' %}aria-current="page"{% endif %}>Início</a>
+      <a href="/produtos/" class="block text-marinho text-sm font-bold py-3 border-b border-borda {% if request.path == '/produtos/' %}underline decoration-ciano decoration-[3px] underline-offset-8{% endif %}" {% if request.path == '/produtos/' %}aria-current="page"{% endif %}>Produtos</a>
+      <a href="/meus-pedidos/" class="block text-marinho text-sm font-bold py-3 border-b border-borda {% if request.path == '/meus-pedidos/' %}underline decoration-ciano decoration-[3px] underline-offset-8{% endif %}" {% if request.path == '/meus-pedidos/' %}aria-current="page"{% endif %}>Meus Pedidos</a>
       {% if request.session.cliente_id %}
-      <a href="/minha-conta/" class="block text-white text-sm py-3 border-b border-white/10 {% if request.path == '/minha-conta/' %}font-semibold underline decoration-ciano decoration-[3px] underline-offset-8{% endif %}" {% if request.path == '/minha-conta/' %}aria-current="page"{% endif %}><i class="ti ti-user text-base align-middle" aria-hidden="true"></i> {{ request.session.cliente_nome }}</a>
+      <a href="/minha-conta/" class="block text-marinho text-sm font-bold py-3 border-b border-borda {% if request.path == '/minha-conta/' %}underline decoration-ciano decoration-[3px] underline-offset-8{% endif %}" {% if request.path == '/minha-conta/' %}aria-current="page"{% endif %}><i class="ti ti-user text-base align-middle" aria-hidden="true"></i> {{ request.session.cliente_nome }}</a>
       {% else %}
-      <a href="/login/" class="block text-white text-sm py-3 border-b border-white/10">
+      <a href="/login/" class="block text-marinho text-sm font-bold py-3 border-b border-borda">
         <i class="ti ti-user text-base align-middle" aria-hidden="true"></i> Entrar
       </a>
       {% endif %}
       {% if request.user.is_staff %}
-      <a href="/painel/" class="block text-white text-sm py-3">
+      <a href="/painel/" class="block text-marinho text-sm font-bold py-3">
         <i class="ti ti-layout-dashboard text-base align-middle" aria-hidden="true"></i> Painel
       </a>
       {% endif %}
@@ -118,15 +118,13 @@
   {% if messages %}
   <div class="fixed top-6 left-1/2 -translate-x-1/2 w-[calc(100%-2rem)] max-w-[400px] flex flex-col gap-2 z-[9998] pointer-events-none">
     {% for message in messages %}
-    <div class="django-message pointer-events-auto flex items-start gap-3 bg-white rounded-2xl border border-gray-100 shadow-2xl px-5 py-4"
+    <div class="django-message pointer-events-auto alerta shadow-xl {% if message.level_tag == 'success' %}alerta-ok{% elif message.level_tag == 'error' or message.level_tag == 'warning' %}alerta-erro{% else %}alerta-info{% endif %}"
       data-type="{{ message.tags }}"
       role="{% if message.level_tag == 'error' or message.level_tag == 'warning' %}alert{% else %}status{% endif %}">
-      <div class="flex-1 text-center text-[13px] font-medium {% if message.level_tag == 'success' %}text-green-800{% elif message.level_tag == 'error' %}text-red-800{% else %}text-marinho{% endif %}">
-        <span aria-hidden="true">{% if message.level_tag == 'success' %}✅{% elif message.level_tag == 'error' %}❌{% elif message.level_tag == 'warning' %}⚠️{% else %}ℹ️{% endif %}</span>
-        {{ message }}
-      </div>
+      <i class="ti {% if message.level_tag == 'success' %}ti-circle-check{% elif message.level_tag == 'error' or message.level_tag == 'warning' %}ti-alert-triangle{% else %}ti-info-circle{% endif %}" aria-hidden="true"></i>
+      <div class="flex-1">{{ message }}</div>
       {% if message.level_tag == 'error' or message.level_tag == 'warning' %}
-      <button type="button" class="js-fechar-mensagem shrink-0 -my-1 -mr-2 w-8 h-8 rounded-lg text-gray-600 hover:bg-gray-100" aria-label="Fechar mensagem">
+      <button type="button" class="js-fechar-mensagem shrink-0 -my-1 -mr-1 w-9 h-9 rounded-full hover:bg-red-100" aria-label="Fechar mensagem">
         <i class="ti ti-x" aria-hidden="true"></i>
       </button>
       {% endif %}
@@ -139,36 +137,36 @@
     {% block content %}{% endblock %}
   </main>
 
-  <footer class="bg-marinho border-t-4 border-ciano mt-12">
-    <div class="max-w-6xl mx-auto px-4 py-4">
+  <footer class="bg-primary text-white rounded-t-[30px] mt-12">
+    <div class="max-w-6xl mx-auto px-4 py-5">
       <!-- Desktop -->
       <div class="hidden md:flex justify-between items-center">
-        <span class="text-claro text-xs">
-          <i class="ti ti-truck text-sm align-middle" aria-hidden="true"></i> Fazemos entregas
+        <span class="text-sm">
+          <i class="ti ti-truck text-base align-middle" aria-hidden="true"></i> Fazemos entregas
         </span>
-        <span class="text-claro text-xs">© 2026 Aquawoman · Limpeza e Descartáveis</span>
-        <span class="text-claro text-xs">
-          <i class="ti ti-brand-whatsapp text-sm align-middle" aria-hidden="true"></i> 94 984000463
+        <span class="text-sm">© 2026 Aquawoman · Limpeza e Descartáveis</span>
+        <span class="text-sm">
+          <i class="ti ti-brand-whatsapp text-base align-middle" aria-hidden="true"></i> 94 984000463
         </span>
       </div>
       <!-- Mobile -->
       <div class="flex md:hidden flex-col items-center gap-2 text-center">
-        <span class="text-claro text-xs">
-          <i class="ti ti-truck text-sm align-middle" aria-hidden="true"></i> Fazemos entregas
+        <span class="text-sm">
+          <i class="ti ti-truck text-base align-middle" aria-hidden="true"></i> Fazemos entregas
         </span>
-        <span class="text-claro text-xs">© 2026 Aquawoman · Limpeza e Descartáveis</span>
-        <span class="text-claro text-xs">
-          <i class="ti ti-brand-whatsapp text-sm align-middle" aria-hidden="true"></i> 94 984000463
+        <span class="text-sm">© 2026 Aquawoman · Limpeza e Descartáveis</span>
+        <span class="text-sm">
+          <i class="ti ti-brand-whatsapp text-base align-middle" aria-hidden="true"></i> 94 984000463
         </span>
       </div>
     </div>
   </footer>
 
   <!-- Toast carrinho -->
-  <div id="toast" style="display:none; position:fixed; top:24px; left:50%; transform:translateX(-50%); width:280px; background:white; border-radius:16px; box-shadow:0 10px 30px rgba(0,0,0,0.15); border:1px solid #f3f4f6; padding:20px; text-align:center; z-index:9999;">
-    <div style="font-size:28px; margin-bottom:8px;" aria-hidden="true">🛒</div>
-    <div style="font-weight:600; color:#1f2937; margin-bottom:4px;">Produto adicionado!</div>
-    <div style="font-size:13px; color:#6b7280;">Item adicionado ao seu carrinho.</div>
+  <div id="toast" style="display:none;" class="fixed top-6 left-1/2 -translate-x-1/2 w-72 bg-white rounded-cartao border border-borda shadow-suave p-5 text-center z-[9999]">
+    <div class="text-3xl mb-2" aria-hidden="true">🛒</div>
+    <div class="font-bold text-marinho mb-1">Produto adicionado!</div>
+    <div class="text-sm text-gray-600">Item adicionado ao seu carrinho.</div>
   </div>
 
   <script src="{% static 'js/main.js' %}?v=5"></script>
