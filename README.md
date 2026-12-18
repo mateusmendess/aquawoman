@@ -27,11 +27,11 @@
 ## 🚀 Funcionalidades
 
 ### Loja
-- Listagem de produtos por categoria com filtros dinâmicos via HTMX (sem reload)
-- Busca em tempo real por nome de produto
-- Grid responsivo — 2 colunas no mobile, 6 no desktop
-- Badge de destaque nos produtos em promoção
-- Produto marcado como "Indisponível" quando estoque zero
+- Lista de produtos com filtros (várias categorias, só em estoque), ordenação e "Mostrar mais" via HTMX, com os filtros na URL
+- Busca com sugestões enquanto digita, em todas as páginas da loja
+- Página própria de cada produto, com escolha da quantidade e produtos parecidos
+- Grid responsivo — 2 colunas no celular, 3 no desktop
+- Selos nos cartões: destaque, "Últimas N" e "Sem estoque" (botão desabilitado)
 
 ### Carrinho
 - Adicionar, remover e atualizar quantidades em tempo real via HTMX
@@ -125,6 +125,8 @@ aquawoman/
 │   └── produtos/               # Catálogo e categorias
 │       ├── migrations/
 │       ├── admin.py
+│       ├── consultas.py
+│       ├── context_processors.py
 │       ├── models.py
 │       ├── sitemaps.py
 │       ├── urls.py
@@ -140,6 +142,8 @@ aquawoman/
 │   │   └── logo.png
 │   └── js/
 │       ├── main.js
+│       ├── busca.js
+│       ├── produto.js
 │       ├── produtos-lista.js
 │       ├── checkout.js
 │       └── painel.js

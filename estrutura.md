@@ -7,14 +7,15 @@ E-commerce de uma loja física de produtos de limpeza, descartáveis e piscina. 
 
 ## 2. Stack
 - Python + Django 6.0; banco SQLite local e PostgreSQL em produção (dj-database-url).
-- Templates HTML + HTMX + JavaScript; Tailwind CSS 3 compilado pelo Tailwind CLI (o CSS gerado vai no Git; o CI confere que está em dia); Leaflet/OpenStreetMap no mapa de entrega. Sistema visual (direção B, pedido R1a): fonte Nunito hospedada em `static/fonts/`; componentes reutilizáveis definidos só em `static/src/input.css` (`.btn` + `-primario/-secundario/-claro/-zap`, `.rotulo`, `.campo` (+ `.campo-erro`, `.texto-erro`), `.cartao`, `.cartao-produto`, `.alerta-ok/-erro/-info`) e tokens no `tailwind.config.js` (`fundo`, `agua`, `borda`, `campo`, `cartao`, `suave`). Telas novas usam esses componentes, não classes soltas. htmx, Leaflet e ícones Tabler vêm de CDN com versão fixa e SRI (o navegador recusa o arquivo se o conteúdo mudar). JavaScript só em `static/js/` (pedido R1b): `main.js` (comum: menu, contador e aviso do carrinho, mensagens, `csrfToken()` lido da `<meta name="csrf-token">`), `produtos-lista.js`, `checkout.js` e `painel.js`; o HTML chama por `data-acao`, sem `<script>` inline nem `onclick`.
+- Templates HTML + HTMX + JavaScript; Tailwind CSS 3 compilado pelo Tailwind CLI (o CSS gerado vai no Git; o CI confere que está em dia); Leaflet/OpenStreetMap no mapa de entrega. Sistema visual (direção B, pedido R1a): fonte Nunito hospedada em `static/fonts/`; componentes reutilizáveis definidos só em `static/src/input.css` (`.btn` + `-primario/-secundario/-claro/-zap`, `.rotulo`, `.campo` (+ `.campo-erro`, `.texto-erro`), `.cartao`, `.cartao-produto`, `.alerta-ok/-erro/-info`) e tokens no `tailwind.config.js` (`fundo`, `agua`, `borda`, `campo`, `cartao`, `suave`). Telas novas usam esses componentes, não classes soltas. htmx, Leaflet e ícones Tabler vêm de CDN com versão fixa e SRI (o navegador recusa o arquivo se o conteúdo mudar). JavaScript só em `static/js/` (pedido R1b): `main.js` (comum: menu, contador do carrinho, aviso curto `mostrarAviso()`, menu "Mais" das categorias, mensagens, `csrfToken()` lido da `<meta name="csrf-token">`), `busca.js` (teclado e acessibilidade da busca com sugestões; carregado em toda página da loja, menos no painel), `produto.js` (seletor de quantidade), `produtos-lista.js`, `checkout.js` e `painel.js`; o HTML chama por `data-acao`, sem `<script>` inline nem `onclick`.
 - Mercado Pago (Checkout Pro), Resend (e-mail da loja), Cloudinary (fotos de produto).
 - Gunicorn + WhiteNoise; deploy no Railway direto da main.
 - Testes e qualidade: pytest + pytest-django, ruff e pip-audit; CI ativo no GitHub Actions (job `lint-e-testes`: ruff, check do Django, migrações em dia, pytest com PostgreSQL, CSS do Tailwind em dia e pip-audit, que avisa nos PRs comuns, bloqueia o PR que muda `requirements*.txt` e roda toda segunda-feira por agenda no workflow `auditoria-semanal.yml`).
 
 ## 3. Regras de negócio (estado atual; as marcadas com * mudam na auditoria)
-- Catálogo: produto pertence a uma categoria; só produtos e categorias ativos aparecem no site.
-- Carrinho guardado na sessão do navegador: só o id e a quantidade de cada produto. Preço, nome e situação vêm sempre do banco (preço atual). A quantidade é inteira, de 1 até o estoque do produto; acima do estoque é bloqueado (adicionar no limite responde 409). Produto inativo, apagado ou sem estoque sai do carrinho na próxima leitura, com aviso ao cliente. As rotas que mudam o carrinho (adicionar, atualizar, remover) aceitam só POST.
+- Catálogo: produto pertence a uma categoria; só produtos e categorias ativos aparecem no site. A lista (`/produtos/`) é uma grade plana com filtros combináveis no endereço (categoria repetida, `busca`, `estoque=1`, `ordem`, `pagina`), 24 produtos por vez ("Mostrar mais"). Regra de busca (lista e sugestões): todas as palavras do texto precisam aparecer no nome (sem diferenciar maiúscula); texto só com número procura também o código exato; não ignora acento (exigiria extensão do PostgreSQL). Cada produto ativo tem página própria (`/produtos/<slug>/`); inativo ou inexistente dá 404.
+- Dados da loja (nome, WhatsApp, telefone de exibição, endereço de retirada, cidade) ficam só em `settings.LOJA`; os templates leem por `{{ LOJA.x }}` e `{% link_whatsapp %}` (context processor `apps/produtos/context_processors.py`, que também entrega `categorias_menu`: categorias ativas com produto, mais produtos primeiro, numa consulta só). Coordenadas da loja no `painel.js` e endereço do checkout continuam à parte.
+- Carrinho guardado na sessão do navegador: só o id e a quantidade de cada produto. Preço, nome e situação vêm sempre do banco (preço atual). A quantidade é inteira, de 1 até o estoque do produto; acima do estoque é bloqueado (adicionar no limite responde 409). Ao adicionar, o cliente pode mandar `quantidade` (inteiro de 1 a 99, padrão 1; texto, vazio, zero ou negativo responde 400); pedir mais que o estoque não é erro: o carrinho fica no máximo, a resposta é 409 e o evento `avisoCarrinho` mostra o aviso "Só há N unidade(s) em estoque...". Produto inativo, apagado ou sem estoque sai do carrinho na próxima leitura, com aviso ao cliente. As rotas que mudam o carrinho (adicionar, atualizar, remover) aceitam só POST.
 - Checkout: entrar na página (GET) não grava nada no cliente. No envio, o servidor valida nome, telefone, recebimento (entrega com endereço obrigatório, ou retirada, que grava "Retirada na loja" sem coordenadas) e forma de pagamento (dinheiro/Pix/cartão na entrega; Pix/cartão online); valor fora disso é erro. Antes de gravar relê preço, situação e estoque; se algo mudou, volta ao carrinho sem gravar. Pedido e itens são gravados numa transação só (tudo ou nada), com total em Decimal a partir do banco; o carrinho só é limpo depois de gravar, e o e-mail da loja sai depois do commit. Na mesma transação o estoque é reservado (ver Estoque); se faltar, nada é gravado e o cliente volta ao carrinho com aviso.
 - Cliente cria conta própria (modelo `Cliente`, separado dos usuários do Django) e faz login por sessão.
 - Pedido nasce `pendente`; a loja avança para `confirmado`, `em_entrega`, `entregue` ou `cancelado` no painel. Toda mudança de status passa por `mudar_status` (`apps/pedidos/estoque.py`), e a rota do painel só aceita POST. No admin do Django, status e itens do pedido são só leitura.
@@ -36,7 +37,7 @@ E-commerce de uma loja física de produtos de limpeza, descartáveis e piscina. 
 ## 5. Módulos e rotas
 | App | Rotas principais |
 |---|---|
-| produtos | `/` (home), `/produtos/` (lista com filtro) |
+| produtos | `/` (home), `/produtos/` (lista com filtros, ordem e "Mostrar mais"), `/produtos/sugestoes/` (sugestões da busca, htmx), `/produtos/<slug>/` (página do produto) |
 | pedidos | `/carrinho/...`, `/checkout/`, `/confirmacao/<id>/`, `/meus-pedidos/`, `/status/<id>/`, `/geocodificar/` |
 | clientes | `/cadastro/`, `/login/`, `/logout/`, `/minha-conta/`, `/editar-conta/`, `/salvar-localizacao/` |
 | pagamentos | `/pagamento/criar/<id>/`, `/pagamento/sucesso|falha|pendente/<id>/`, `/pagamento/webhook/` |
@@ -49,7 +50,7 @@ E-commerce de uma loja física de produtos de limpeza, descartáveis e piscina. 
 Ordem de execução: 08 (feito) → 09 → 10 → 15 → 17 → 05, 06, 07 → 11 → 12 → 13 → 14 → 16 → 18.
 
 ## 7. Fora do escopo por enquanto
-E-mail ao cliente (exige domínio próprio), botão de WhatsApp, ambiente de homologação, app mobile.
+E-mail ao cliente (exige domínio próprio), ambiente de homologação, app mobile.
 
 ## 8. Decisões de porte e risco
 Staging: não por enquanto (reavaliar no lançamento). Monitoramento de erros: sim (pedido 12). Playwright: só nos fluxos de login, checkout, pagamento e permissões. LGPD: sim, básica (pedido 11).
@@ -62,11 +63,11 @@ aquawoman/
 │   ├── dashboard/     # painel da loja (staff)
 │   ├── pagamentos/    # Mercado Pago: preferência, retornos e webhook
 │   ├── pedidos/       # carrinho, checkout, pedidos, estoque e status; comando wait_for_db
-│   └── produtos/      # catálogo, categorias, sitemap; catalogo.py (carga), dados/ (CSV da carga); comando importar_catalogo; templatetags/visual.py (ícone provisório por categoria)
+│   └── produtos/      # catálogo, categorias, sitemap; consultas.py (busca, ordem, destaques da home, parecidos), context_processors.py (LOJA e categorias do menu); catalogo.py (carga), dados/ (CSV da carga); comando importar_catalogo; templatetags/visual.py (ícone provisório por categoria) e loja.py (link do WhatsApp)
 ├── core/              # settings, urls, wsgi
 ├── tests/             # testes do pytest (fumaça, configuração) e conftest
 ├── templates/         # base.html, home e telas por app (com partials do HTMX)
-├── static/            # img (logo.png), js (main.js, produtos-lista.js, checkout.js, painel.js), fonts (Nunito woff2 própria + licença OFL), src/input.css (entrada do Tailwind: @font-face e componentes), css/tailwind.css (gerado; não editar)
+├── static/            # img (logo.png), js (main.js, busca.js, produto.js, produtos-lista.js, checkout.js, painel.js), fonts (Nunito woff2 própria + licença OFL), src/input.css (entrada do Tailwind: @font-face e componentes), css/tailwind.css (gerado; não editar)
 ├── tailwind.config.js # cores, cantos, sombra e fonte da loja; arquivos onde o Tailwind procura classes
 ├── tools/             # executável do Tailwind, baixado em cada computador (fora do Git)
 ├── manage.py

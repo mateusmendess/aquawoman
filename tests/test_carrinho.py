@@ -1,3 +1,4 @@
+import json
 from decimal import Decimal
 
 import pytest
@@ -128,3 +129,77 @@ def test_sessao_antiga_com_preco_e_nome_e_lida_sem_erro(client, produto):
     assert resposta.status_code == 200
     assert resposta.context["total"] == Decimal("20.00")
     assert _sessao_carrinho(client) == {str(produto.id): {"quantidade": 2}}
+
+
+# --- Quantidade ao adicionar (pedido R2) ------------------------------------------------------------
+
+def _adicionar_qtd(client, produto, quantidade):
+    return client.post(f"/carrinho/adicionar/{produto.id}/", {"quantidade": quantidade})
+
+
+def test_adicionar_com_quantidade_valida_soma_e_devolve_contador_e_evento(client, produto):
+    resposta = _adicionar_qtd(client, produto, "2")
+
+    assert resposta.status_code == 200
+    assert _sessao_carrinho(client)[str(produto.id)]["quantidade"] == 2
+    assert 'id="carrinho-contador"' in resposta.content.decode() and ">" in resposta.content.decode()
+    assert json.loads(resposta["HX-Trigger"]) == {"atualizarContador": "2"}
+
+
+def test_adicionar_sem_o_campo_quantidade_continua_somando_1(client, produto):
+    assert _adicionar(client, produto).status_code == 200
+    assert _sessao_carrinho(client)[str(produto.id)]["quantidade"] == 1
+
+
+@pytest.mark.parametrize("quantidade", ["0", "-1", "abc", "", "  ", "1.5", "+2", "100", "1000000", "2 3"])
+def test_quantidade_invalida_responde_400_e_nao_mexe_no_carrinho(client, produto, quantidade):
+    resposta = _adicionar_qtd(client, produto, quantidade)
+
+    assert resposta.status_code == 400
+    assert _sessao_carrinho(client) == {}
+
+
+def test_quantidade_acima_do_estoque_nao_e_erro_fica_no_maximo_e_avisa(client, produto):
+    resposta = _adicionar_qtd(client, produto, "50")  # estoque = 3
+
+    assert resposta.status_code == 409
+    assert _sessao_carrinho(client)[str(produto.id)]["quantidade"] == 3
+    eventos = json.loads(resposta["HX-Trigger"])
+    assert eventos["atualizarContador"] == "3"
+    assert eventos["avisoCarrinho"] == "Só há 3 unidades em estoque; o carrinho ficou com o máximo."
+
+
+def test_aviso_no_singular_quando_ha_so_uma_unidade(client, produto):
+    produto.estoque = 1
+    produto.save()
+
+    resposta = _adicionar_qtd(client, produto, "2")
+
+    assert json.loads(resposta["HX-Trigger"])["avisoCarrinho"] == "Só há 1 unidade em estoque; o carrinho ficou com o máximo."
+
+
+def test_somar_ao_que_ja_esta_no_carrinho_tambem_respeita_o_estoque(client, produto):
+    assert _adicionar_qtd(client, produto, "2").status_code == 200
+
+    resposta = _adicionar_qtd(client, produto, "2")
+
+    assert resposta.status_code == 409
+    assert _sessao_carrinho(client)[str(produto.id)]["quantidade"] == 3
+
+
+def test_quantidade_com_produto_sem_estoque_e_409_com_aviso_proprio(client, produto):
+    produto.estoque = 0
+    produto.save()
+
+    resposta = _adicionar_qtd(client, produto, "2")
+
+    assert resposta.status_code == 409
+    assert _sessao_carrinho(client) == {}
+    assert json.loads(resposta["HX-Trigger"])["avisoCarrinho"] == "Produto sem estoque."
+
+
+def test_quantidade_com_produto_inativo_continua_404(client, produto):
+    produto.ativo = False
+    produto.save()
+
+    assert _adicionar_qtd(client, produto, "2").status_code == 404

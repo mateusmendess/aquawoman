@@ -102,19 +102,26 @@ def test_sem_ciano_como_texto_e_logo_propria_na_barra(client, produto, caminho):
     assert "O segredo está na limpeza!" in barra
 
 
-def test_busca_tem_o_rotulo_visivel_ligado_ao_campo(client):
+def test_busca_do_topo_tem_rotulo_ligado_ao_campo_e_e_um_combobox(client):
     html = client.get("/produtos/").content.decode()
+    tags = _tags(html)
 
-    assert re.search(r'<label for="input-busca"[^>]*>\s*Buscar produto\s*</label>', html)
-    assert 'id="input-busca"' in html
-    assert 'placeholder="Ex.: detergente, copo, luva"' in html
+    assert re.search(r'<label for="busca-topo"[^>]*>\s*Buscar produto\s*</label>', html)
+    campo = next(a for t, a in tags if a.get("id") == "busca-topo")
+    assert campo["role"] == "combobox"
+    assert campo["aria-controls"] == "sugestoes-topo"
+    assert campo["aria-autocomplete"] == "list"
+    assert campo["aria-expanded"] == "false"
+    lista = next(a for t, a in tags if a.get("id") == "sugestoes-topo")
+    assert lista["role"] == "listbox"
 
 
 @pytest.mark.parametrize("caminho", ["/produtos/", "/produtos/?busca=deter"])
 def test_botao_do_produto_disponivel(client, produto, caminho):
     html = client.get(caminho).content.decode()
 
-    assert "Adicionar ao carrinho" in html
+    assert "Adicionar" in html
+    assert "hx-post" in html
     assert "+ Carrinho" not in html
 
 
@@ -137,8 +144,8 @@ def test_botoes_so_com_icone_tem_nome_e_icones_sao_decorativos(client, produto):
     assert "Aumentar quantidade de Detergente Teste" in rotulos
 
     lista = client.get("/produtos/").content.decode()
-    limpar = next(a for t, a in _tags(lista) if a.get("id") == "btn-limpar-busca")
-    assert limpar["aria-label"] == "Limpar busca"
+    buscar = next(a for t, a in _tags(lista) if t == "button" and a.get("aria-label") == "Buscar")
+    assert buscar["type"] == "submit"
 
 
 def test_opcoes_do_checkout_sao_botoes_com_estado(client, produto, cliente_logado):

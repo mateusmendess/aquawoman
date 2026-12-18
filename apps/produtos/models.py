@@ -1,4 +1,5 @@
 from django.db import models
+from django.urls import reverse
 
 class Categoria(models.Model):
     nome = models.CharField(max_length=100)
@@ -37,3 +38,6 @@ class Produto(models.Model):
 
     def __str__(self):
         return self.nome
+
+    def get_absolute_url(self):
+        return reverse('produtos:detalhe', args=[self.slug])

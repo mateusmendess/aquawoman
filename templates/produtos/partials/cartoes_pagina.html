@@ -1,0 +1,3 @@
+{# Resposta do "Mostrar mais": só os cartões da próxima página, mais o botão novo (troca fora de lugar). #}
+{% for produto in produtos %}{% include 'produtos/partials/cartao_produto.html' %}{% endfor %}
+{% include 'produtos/partials/mais_produtos.html' with oob=True %}

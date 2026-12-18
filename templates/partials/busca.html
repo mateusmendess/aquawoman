@@ -1,0 +1,22 @@
+{% load static %}
+{# Campo de busca com sugestões. `variante`: "topo" (cabeçalho, em toda página da loja menos a home) ou "home" (grande). #}
+{# Só um campo por página, mas os ids levam a variante para nunca repetirem. O JavaScript é static/js/busca.js. #}
+<form role="search" action="{% url 'produtos:lista' %}" method="get" data-busca class="relative w-full">
+  <label for="busca-{{ variante }}" class="sr-only">Buscar produto</label>
+  <input type="text" id="busca-{{ variante }}" name="busca" value="{{ busca|default:'' }}" maxlength="100"
+    placeholder="{% if variante == 'home' %}Buscar produto: cloro, detergente, copo…{% else %}Buscar produto…{% endif %}"
+    autocomplete="off" enterkeyhint="search"
+    role="combobox" aria-expanded="false" aria-controls="sugestoes-{{ variante }}" aria-autocomplete="list"
+    hx-get="{% url 'produtos:sugestoes' %}" hx-trigger="input changed delay:250ms" hx-target="#sugestoes-{{ variante }}"
+    hx-swap="innerHTML" hx-push-url="false" hx-sync="this:replace"
+    class="campo {% if variante == 'home' %}min-h-[52px] pl-5 pr-32 text-base{% else %}pr-12{% endif %}">
+  {% if variante == 'home' %}
+  <button type="submit" class="btn btn-primario absolute right-1.5 top-1/2 -translate-y-1/2 !min-h-[40px] px-6">Buscar</button>
+  {% else %}
+  <button type="submit" aria-label="Buscar" class="absolute right-1.5 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-primary text-white transition hover:bg-marinho">
+    <i class="ti ti-search" aria-hidden="true"></i>
+  </button>
+  {% endif %}
+  <div id="sugestoes-{{ variante }}" role="listbox" aria-label="Sugestões de produtos" hidden
+    class="absolute left-0 right-0 top-full z-50 mt-2 rounded-[20px] border border-borda bg-white p-2 text-left shadow-[0_14px_30px_rgba(11,42,111,0.18)]"></div>
+</form>

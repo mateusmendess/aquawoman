@@ -1,0 +1,13 @@
+{# Botão "Mostrar mais" (ou nada, no fim da lista). O htmx troca só este bloco e acrescenta os cartões à grade. #}
+<div id="mais-produtos" class="mt-6 text-center" {% if oob %}hx-swap-oob="true"{% endif %}>
+  {% if tem_mais %}
+  <button type="button" class="btn btn-secundario"
+    hx-get="{{ url_proxima }}"
+    hx-target="#grade-produtos"
+    hx-swap="beforeend"
+    hx-push-url="true"
+    hx-params="none">
+    Mostrar mais
+  </button>
+  {% endif %}
+</div>

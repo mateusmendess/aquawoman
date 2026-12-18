@@ -1,0 +1,24 @@
+{% load visual %}{% if produtos %}{% for produto in produtos %}
+<div role="option" id="sugestao-{{ forloop.counter }}" aria-selected="false" class="rounded-[14px] aria-selected:bg-fundo">
+  <a href="{{ produto.get_absolute_url }}" tabindex="-1" class="flex items-center gap-3 rounded-[14px] px-2.5 py-2 hover:bg-fundo">
+    {% if produto.foto %}
+    <img src="{{ produto.foto.url }}" alt="" width="44" height="44" loading="lazy" class="h-11 w-11 shrink-0 rounded-[10px] object-cover">
+    {% else %}
+    <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-[10px] bg-agua text-xl text-primary"><i class="ti {{ produto.categoria|icone_categoria }}" aria-hidden="true"></i></span>
+    {% endif %}
+    <span class="min-w-0 flex-1 text-sm font-bold leading-snug text-gray-900">
+      {{ produto.nome }}
+      {% if produto.estoque == 0 %}<span class="mt-0.5 block text-xs font-bold text-gray-600">Sem estoque</span>{% endif %}
+    </span>
+    <span class="shrink-0 whitespace-nowrap text-sm font-extrabold text-marinho">R$ {{ produto.preco|floatformat:2 }}</span>
+  </a>
+</div>
+{% endfor %}
+<div role="option" id="sugestao-todos" aria-selected="false" class="mt-1 rounded-[14px] border-t border-borda aria-selected:bg-fundo">
+  <a href="{{ url_todos }}" tabindex="-1" class="block rounded-[14px] p-2.5 text-center text-sm font-extrabold text-primary hover:bg-fundo">
+    {% if total == 1 %}Ver o resultado →{% else %}Ver todos os {{ total }} resultados →{% endif %}
+  </a>
+</div>
+{% else %}
+<div role="option" id="sugestao-vazio" aria-disabled="true" class="p-3 text-center text-sm text-gray-700">Nenhum produto encontrado para “{{ texto }}”</div>
+{% endif %}

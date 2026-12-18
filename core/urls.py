@@ -4,10 +4,11 @@ from django.contrib.sitemaps.views import sitemap
 from django.views.generic import TemplateView
 from django.conf import settings
 from django.conf.urls.static import static
-from apps.produtos.sitemaps import ProdutoSitemap, StaticSitemap
+from apps.produtos.sitemaps import CategoriaSitemap, ProdutoSitemap, StaticSitemap
 
 sitemaps = {
     'produtos': ProdutoSitemap,
+    'categorias': CategoriaSitemap,
     'static': StaticSitemap,
 }
 

@@ -17,7 +17,7 @@ from apps.produtos.models import Categoria, Produto
 RAIZ = Path(__file__).resolve().parent.parent
 TEMPLATES = sorted((RAIZ / "templates").rglob("*.html"))
 JS = RAIZ / "static" / "js"
-ARQUIVOS_JS = ["main.js", "produtos-lista.js", "checkout.js", "painel.js"]
+ARQUIVOS_JS = ["main.js", "busca.js", "produto.js", "produtos-lista.js", "checkout.js", "painel.js"]
 
 # <script> sem src (a não ser o <script type="application/json"> do json_script).
 SCRIPT_INLINE = re.compile(r"<script\b(?![^>]*\bsrc\s*=)(?![^>]*type\s*=\s*[\"']application/json[\"'])", re.I)
@@ -78,7 +78,7 @@ def test_main_js_nao_tem_o_setAtivo_morto_e_define_o_csrf():
 
 def test_nenhum_js_depende_de_funcao_chamada_pelo_html():
     # Os arquivos de página não definem função global: tudo fica dentro de uma função anônima.
-    for nome in ["produtos-lista.js", "checkout.js", "painel.js"]:
+    for nome in ["busca.js", "produto.js", "produtos-lista.js", "checkout.js", "painel.js"]:
         texto = (JS / nome).read_text(encoding="utf-8")
         assert not re.search(r"^(?:function|var|let|const)\s", texto, flags=re.M), nome
 
@@ -119,17 +119,19 @@ def ambiente(client, admin_user):
 
 
 PAGINAS = [
-    ("home", lambda a: reverse("produtos:home"), ["main.js"]),
-    ("produtos", lambda a: reverse("produtos:lista"), ["main.js", "produtos-lista.js"]),
-    ("produtos-categoria", lambda a: reverse("produtos:lista") + "?categoria=categoria-1", ["main.js", "produtos-lista.js"]),
-    ("carrinho", lambda a: reverse("pedidos:carrinho"), ["main.js"]),
-    ("checkout", lambda a: reverse("pedidos:checkout"), ["main.js", "checkout.js"]),
-    ("login", lambda a: reverse("clientes:login"), ["main.js"]),
-    ("cadastro", lambda a: reverse("clientes:cadastro"), ["main.js"]),
-    ("minha-conta", lambda a: reverse("clientes:minha_conta"), ["main.js"]),
-    ("editar-conta", lambda a: reverse("clientes:editar_conta"), ["main.js"]),
-    ("meus-pedidos", lambda a: reverse("pedidos:meus_pedidos"), ["main.js"]),
-    ("confirmacao", lambda a: reverse("pedidos:confirmacao", args=[a["pedido"].id]), ["main.js"]),
+    # busca.js (campo de busca do topo e da home) vem logo depois do main.js em toda página da loja; o painel não tem busca.
+    ("home", lambda a: reverse("produtos:home"), ["main.js", "busca.js"]),
+    ("produtos", lambda a: reverse("produtos:lista"), ["main.js", "busca.js", "produtos-lista.js"]),
+    ("produtos-categoria", lambda a: reverse("produtos:lista") + "?categoria=categoria-1", ["main.js", "busca.js", "produtos-lista.js"]),
+    ("produto", lambda a: reverse("produtos:detalhe", args=["produto-1"]), ["main.js", "busca.js", "produto.js"]),
+    ("carrinho", lambda a: reverse("pedidos:carrinho"), ["main.js", "busca.js"]),
+    ("checkout", lambda a: reverse("pedidos:checkout"), ["main.js", "busca.js", "checkout.js"]),
+    ("login", lambda a: reverse("clientes:login"), ["main.js", "busca.js"]),
+    ("cadastro", lambda a: reverse("clientes:cadastro"), ["main.js", "busca.js"]),
+    ("minha-conta", lambda a: reverse("clientes:minha_conta"), ["main.js", "busca.js"]),
+    ("editar-conta", lambda a: reverse("clientes:editar_conta"), ["main.js", "busca.js"]),
+    ("meus-pedidos", lambda a: reverse("pedidos:meus_pedidos"), ["main.js", "busca.js"]),
+    ("confirmacao", lambda a: reverse("pedidos:confirmacao", args=[a["pedido"].id]), ["main.js", "busca.js"]),
     ("painel", lambda a: reverse("dashboard:home"), ["main.js", "painel.js"]),
 ]
 
@@ -177,6 +179,7 @@ def test_botoes_do_html_usam_data_acao_que_existe_no_js(client, ambiente):
         "painel": (reverse("dashboard:home"), "painel.js"),
         "produtos": (reverse("produtos:lista"), "produtos-lista.js"),
         "home": (reverse("produtos:home"), "main.js"),
+        "produto": (reverse("produtos:detalhe", args=["produto-1"]), "produto.js"),
     }
     for nome, (caminho, arquivo) in por_pagina.items():
         html = client.get(caminho).content.decode()
