@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% load static %}
+{% load static loja %}
 
 {% block title %}Pedido Confirmado — Aquawoman{% endblock %}
 
@@ -62,11 +62,13 @@
       <i class="ti ti-brand-whatsapp text-base align-middle" aria-hidden="true"></i>
       Entraremos em contato pelo WhatsApp para confirmar a entrega!
     </p>
-    <a href="https://wa.me/5594984000463?text=Olá! Fiz o pedido %23{{ pedido.id }} no site da Aquawoman."
+    {% with numero=pedido.id|stringformat:"s" %}
+    <a href="{% link_whatsapp 'Olá! Fiz o pedido #'|add:numero|add:' no site da Aquawoman.' %}"
        target="_blank" rel="noopener"
        class="btn btn-zap">
       Chamar no WhatsApp
     </a>
+    {% endwith %}
   </div>
 
   <a href="/" class="btn btn-primario px-8">

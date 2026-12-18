@@ -64,6 +64,7 @@ TEMPLATES = [
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
                 'apps.pedidos.context_processors.carrinho_quantidade',
+                'apps.produtos.context_processors.loja_e_categorias',
             ],
         },
     },
@@ -144,4 +145,14 @@ STORAGES = {
     "staticfiles": {
         "BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage",
     },
+}
+
+# Dados da loja num lugar só (pedido R2). Os templates leem por {{ LOJA.x }} (context processor
+# apps/produtos/context_processors.py); nenhum telefone nem link de WhatsApp fica escrito à mão.
+LOJA = {
+    'nome': 'Aquawoman',
+    'whatsapp_numero': '5594984000463',
+    'telefone_exibicao': '(94) 98400-0463',
+    'endereco_retirada': 'Av. dos Ipês, nº 4 — Parauapebas',
+    'cidade': 'Parauapebas',
 }

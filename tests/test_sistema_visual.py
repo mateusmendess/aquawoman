@@ -123,7 +123,7 @@ def test_produto_sem_foto_mostra_o_icone_da_categoria_e_nao_quebra_o_preco(clien
 
     assert "ti ti-spray" in html
     assert "whitespace-nowrap" in html
-    assert "Adicionar ao carrinho" in html
+    assert "Adicionar" in html
 
 
 @pytest.mark.django_db
@@ -135,9 +135,9 @@ def test_produto_sem_estoque_continua_indisponivel_e_desativado(client, produto)
     html = client.get("/produtos/?busca=Detergente Teste").content.decode()
 
     assert "Detergente Teste" in html
-    assert "Adicionar ao carrinho" not in html
-    assert "<button disabled" in html
-    assert "Indisponível" in html
+    assert "hx-post" not in html
+    assert '<button type="button" disabled' in html
+    assert "Sem estoque" in html
 
 
 @pytest.mark.django_db

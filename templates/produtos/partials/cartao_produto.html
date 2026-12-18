@@ -1,0 +1,44 @@
+{% load static visual %}
+{# Cartão de produto: usado na lista, nos destaques da home e nos "Produtos parecidos". Recebe `produto`. #}
+<article class="cartao-produto h-full">
+  {% if produto.estoque == 0 %}
+  <span class="absolute left-5 top-5 z-10 rounded-full border border-gray-300 bg-gray-200 px-2.5 py-0.5 text-xs font-bold text-gray-700">Sem estoque</span>
+  {% elif produto.estoque <= 5 %}
+  <span class="absolute left-5 top-5 z-10 rounded-full border border-borda bg-white px-2.5 py-0.5 text-xs font-bold text-marinho">{% if produto.estoque == 1 %}Última unidade{% else %}Últimas {{ produto.estoque }}{% endif %}</span>
+  {% elif produto.destaque %}
+  <span class="absolute left-5 top-5 z-10 inline-flex items-center gap-1 rounded-full bg-yellow-300 px-2.5 py-0.5 text-xs font-bold text-marinho"><i class="ti ti-star-filled" aria-hidden="true"></i> Destaque</span>
+  {% endif %}
+
+  <a href="{{ produto.get_absolute_url }}" tabindex="-1" aria-hidden="true" class="block rounded-2xl">
+    {% if produto.foto %}
+    <img src="{{ produto.foto.url }}" alt="" width="300" height="300" loading="lazy" class="mb-3 h-32 w-full rounded-2xl object-contain">
+    {% else %}
+    <div class="foto-produto">
+      <i class="ti {{ produto.categoria|icone_categoria }}" aria-hidden="true"></i>
+    </div>
+    {% endif %}
+  </a>
+
+  <p class="text-xs text-gray-600">{{ produto.categoria.nome }}</p>
+  <h3 class="mb-2 mt-0.5 line-clamp-2 h-10 text-[15px] font-bold leading-5 text-gray-900">
+    <a href="{{ produto.get_absolute_url }}" class="rounded hover:underline">{{ produto.nome }}</a>
+  </h3>
+
+  <div class="mt-auto pt-2">
+    <p class="mb-2 whitespace-nowrap text-lg font-extrabold text-marinho">R$ {{ produto.preco|floatformat:2 }}</p>
+    {% if produto.estoque > 0 %}
+    <button type="button"
+      hx-post="{% url 'pedidos:carrinho_adicionar' produto.id %}"
+      hx-target="#carrinho-contador"
+      hx-swap="outerHTML"
+      hx-params="none"
+      hx-push-url="false"
+      hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'
+      class="btn btn-primario w-full text-[13px]">
+      <i class="ti ti-shopping-cart-plus text-base" aria-hidden="true"></i> Adicionar<span class="sr-only"> {{ produto.nome }} ao carrinho</span>
+    </button>
+    {% else %}
+    <button type="button" disabled class="btn w-full text-[13px]">Sem estoque</button>
+    {% endif %}
+  </div>
+</article>

@@ -1,70 +1,63 @@
 {% extends 'base.html' %}
-{% load static %}
+{% load static visual loja %}
 
 {% block title %}Aquawoman — Limpeza e Descartáveis em Parauapebas{% endblock %}
 
+{# A home tem a busca grande na abertura: o campo do topo sai (nunca dois campos de busca na mesma página). #}
+{% block busca_topo %}{% endblock %}
+
 {% block content %}
-<!-- Abertura: a única tela com bolhas (só enfeite) -->
-<section class="relative overflow-hidden bg-agua text-marinho rounded-b-[40px]">
-  <span aria-hidden="true" class="absolute -right-8 -top-10 w-44 h-44 rounded-full bg-ciano/[0.28]"></span>
-  <span aria-hidden="true" class="absolute right-36 -bottom-8 w-24 h-24 rounded-full bg-ciano/[0.28]"></span>
-  <span aria-hidden="true" class="absolute right-14 bottom-8 w-12 h-12 rounded-full bg-ciano/[0.28]"></span>
+<!-- Abertura: a única tela com bolhas (só enfeite). As bolhas ficam num bloco próprio que corta o excesso,
+     para a lista de sugestões da busca poder passar da borda da abertura. -->
+<section class="relative bg-agua text-marinho rounded-b-[40px]">
+  <div aria-hidden="true" class="absolute inset-0 overflow-hidden rounded-b-[40px]">
+    <span class="absolute -right-8 -top-10 w-44 h-44 rounded-full bg-ciano/[0.28]"></span>
+    <span class="absolute right-36 -bottom-8 w-24 h-24 rounded-full bg-ciano/[0.28]"></span>
+    <span class="absolute right-14 bottom-8 w-12 h-12 rounded-full bg-ciano/[0.28]"></span>
+  </div>
   <div class="relative max-w-6xl mx-auto px-4 py-12 sm:py-16">
-    <p class="text-sm font-bold flex items-center gap-1.5">
-      <i class="ti ti-truck-delivery text-lg" aria-hidden="true"></i> Entrega em Parauapebas
-    </p>
-    <h1 class="text-3xl sm:text-4xl font-extrabold leading-tight my-2">O segredo está na limpeza!</h1>
-    <p class="text-base text-[#1f3a63] mb-6">Tudo para sua casa e sua empresa, com entrega.</p>
-    <div class="flex gap-3 flex-wrap mb-6">
-      <a href="/produtos/" class="btn btn-primario">Ver produtos</a>
-      <a href="https://wa.me/5594984000463" target="_blank" rel="noopener" class="btn btn-secundario">
-        <i class="ti ti-brand-whatsapp text-lg" aria-hidden="true"></i> Falar no WhatsApp
-      </a>
+    <h1 class="text-3xl sm:text-4xl font-extrabold leading-tight mb-2">O segredo está na limpeza!</h1>
+    <p class="text-base sm:text-lg text-[#1f3a63] mb-6">Tudo para sua casa e sua empresa. Entrega grátis em {{ LOJA.cidade }}.</p>
+    <div class="max-w-2xl mb-5">
+      {% include 'partials/busca.html' with variante='home' %}
     </div>
-    <div class="flex gap-2 flex-wrap">
-      <span class="bg-white text-marinho text-xs font-bold px-3 py-1 rounded-full border border-borda flex items-center gap-1">
-        <i class="ti ti-truck text-sm" aria-hidden="true"></i> Fazemos entregas
-      </span>
-      <span class="bg-white text-marinho text-xs font-bold px-3 py-1 rounded-full border border-borda flex items-center gap-1">
-        <i class="ti ti-credit-card text-sm" aria-hidden="true"></i> Pix e cartão
-      </span>
-      <span class="bg-white text-marinho text-xs font-bold px-3 py-1 rounded-full border border-borda flex items-center gap-1">
-        <i class="ti ti-star text-sm" aria-hidden="true"></i> Qualidade garantida
-      </span>
-    </div>
+    <a href="{% link_whatsapp %}" target="_blank" rel="noopener" class="btn btn-secundario">
+      <i class="ti ti-brand-whatsapp text-lg" aria-hidden="true"></i> Falar no WhatsApp
+    </a>
   </div>
 </section>
 
-<div class="max-w-6xl mx-auto w-full px-4 pt-8 flex flex-col gap-4 flex-1">
+<div class="max-w-6xl mx-auto w-full px-4 flex flex-col flex-1">
 
-  <!-- Diferenciais -->
-  <div class="grid grid-cols-2 md:grid-cols-3 gap-4">
-    <div class="cartao p-6 text-center">
-      <i class="ti ti-truck text-4xl text-primary block mb-3" aria-hidden="true"></i>
-      <p class="text-sm font-bold text-marinho mb-1">Entregas rápidas</p>
-      <p class="text-xs text-gray-600">Parauapebas e região</p>
+  {% if categorias_menu %}
+  <section aria-labelledby="titulo-categorias">
+    <h2 id="titulo-categorias" class="text-2xl font-extrabold text-marinho mt-9 mb-4">Compre por categoria</h2>
+    <div class="flex flex-wrap gap-3">
+      {% for categoria in categorias_menu %}
+      <a href="{% url 'produtos:lista' %}?categoria={{ categoria.slug }}"
+        class="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-borda bg-white px-4 py-2 text-sm font-bold text-marinho transition hover:bg-gelo">
+        <i class="ti {{ categoria|icone_categoria }} text-xl text-primary" aria-hidden="true"></i> {{ categoria.nome }}
+      </a>
+      {% endfor %}
     </div>
-    <div class="cartao p-6 text-center">
-      <i class="ti ti-credit-card text-4xl text-primary block mb-3" aria-hidden="true"></i>
-      <p class="text-sm font-bold text-marinho mb-1">Pix e cartão</p>
-      <p class="text-xs text-gray-600">Pagamento online seguro</p>
-    </div>
-    <div class="cartao col-span-2 md:col-span-1 p-6 text-center max-w-[180px] mx-auto w-full">
-      <i class="ti ti-map-pin text-4xl text-primary block mb-3" aria-hidden="true"></i>
-      <p class="text-sm font-bold text-marinho mb-1">Retirada na loja</p>
-      <p class="text-xs text-gray-600">Av. dos Ipês, nº 4 — Parauapebas</p>
-    </div>
-  </div>
+  </section>
+  {% endif %}
 
-  <!-- WhatsApp -->
-  <a href="https://wa.me/5594984000463" target="_blank" rel="noopener"
-    class="bg-whatsapp text-marinho rounded-cartao p-5 flex items-center justify-between hover:brightness-95 transition">
-    <div>
-      <p class="font-extrabold text-sm mb-1">Fale conosco pelo WhatsApp</p>
-      <p class="text-xs font-bold">(94) 98400-0463</p>
+  {% if destaques %}
+  <section aria-labelledby="titulo-destaques">
+    <h2 id="titulo-destaques" class="text-2xl font-extrabold text-marinho mt-9 mb-4">Destaques</h2>
+    <div class="grid grid-cols-2 gap-4 md:grid-cols-4">
+      {% for produto in destaques %}{% include 'produtos/partials/cartao_produto.html' %}{% endfor %}
     </div>
-    <i class="ti ti-brand-whatsapp text-3xl" aria-hidden="true"></i>
-  </a>
+  </section>
+  {% endif %}
+
+  <!-- Faixa de avisos: uma caixa só; no celular os 3 avisos ficam empilhados -->
+  <section aria-label="Informações da loja" class="cartao mt-9 grid grid-cols-1 divide-y divide-borda text-center text-sm font-bold text-marinho md:grid-cols-3 md:divide-x md:divide-y-0">
+    <p class="flex items-center justify-center gap-2 px-3 py-4"><i class="ti ti-truck-delivery text-xl text-primary" aria-hidden="true"></i> Entrega grátis em {{ LOJA.cidade }}</p>
+    <p class="flex items-center justify-center gap-2 px-3 py-4"><i class="ti ti-credit-card text-xl text-primary" aria-hidden="true"></i> Pix ou pague na entrega</p>
+    <p class="flex items-center justify-center gap-2 px-3 py-4"><i class="ti ti-map-pin text-xl text-primary" aria-hidden="true"></i> Retirada na loja</p>
+  </section>
 
 </div>
 {% endblock %}

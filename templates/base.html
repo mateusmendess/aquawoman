@@ -1,27 +1,29 @@
-{% load static %}
+{% load static loja %}
 <!DOCTYPE html>
 <html lang="pt-br">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>{% block title %}Aquawoman — Limpeza e Descartáveis em Parauapebas{% endblock %}</title>
-  <meta name="description" content="{% block description %}Aquawoman — produtos de limpeza e descartáveis em Parauapebas. Fazemos entregas! Pix, cartão e dinheiro.{% endblock %}">
+  <meta name="description" content="{% block description %}Aquawoman — produtos de limpeza e descartáveis em Parauapebas. Entrega grátis em Parauapebas! Pix, cartão e dinheiro.{% endblock %}">
   <meta name="keywords" content="limpeza, descartáveis, Parauapebas, produtos de limpeza, entregas Parauapebas">
   <meta name="author" content="Aquawoman">
   <meta name="csrf-token" content="{{ csrf_token }}">
+  <!-- htmx sem cache de histórico: o botão "voltar" pede a página ao servidor, então os filtros voltam como estavam. -->
+  <meta name="htmx-config" content='{"historyCacheSize":0}'>
   <meta name="google-site-verification" content="pnW6mNBhZxEj4GYdWEIO6lJX3iQoCghlwEtnwbvgZog" />
 
   <!-- Open Graph (WhatsApp, Facebook) -->
   <meta property="og:title" content="{% block og_title %}Aquawoman — Limpeza e Descartáveis{% endblock %}">
-  <meta property="og:description" content="{% block og_description %}Produtos de limpeza e descartáveis em Parauapebas. Fazemos entregas!{% endblock %}">
-  <meta property="og:image" content="https://i.imgur.com/zcuKAhS.png">
+  <meta property="og:description" content="{% block og_description %}Produtos de limpeza e descartáveis em Parauapebas. Entrega grátis em Parauapebas!{% endblock %}">
+  <meta property="og:image" content="{% block og_image %}https://i.imgur.com/zcuKAhS.png{% endblock %}">
   <meta property="og:url" content="https://aquawoman.up.railway.app">
   <meta property="og:type" content="website">
 
   <!-- Twitter/X -->
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Aquawoman — Limpeza e Descartáveis">
-  <meta name="twitter:description" content="Produtos de limpeza e descartáveis em Parauapebas. Fazemos entregas!">
+  <meta name="twitter:description" content="Produtos de limpeza e descartáveis em Parauapebas. Entrega grátis em Parauapebas!">
   <meta name="twitter:image" content="https://i.imgur.com/zcuKAhS.png">
 
   <!-- Arquivos de fora: versão fixa + SRI (o navegador recusa se o conteúdo mudar). -->
@@ -35,20 +37,26 @@
 </head>
 <body class="bg-fundo font-sans text-gray-900 min-h-screen flex flex-col">
 
-  <nav class="bg-white border-b-[3px] border-ciano shadow-sm">
-    <div class="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between gap-2">
-      <a href="/" class="flex items-center gap-2 sm:gap-3 rounded-lg">
-        <span class="bg-white rounded-xl p-0.5 flex shrink-0">
-          <img src="{% static 'img/logo.png' %}" alt="Aquawoman" class="h-10 w-10 object-contain">
-        </span>
+  <!-- Faixa branca: logo, busca (menos na home), links e carrinho. No celular a busca fica numa linha própria. -->
+  <nav aria-label="Principal" class="bg-white border-b-[3px] border-ciano shadow-sm md:border-b-0">
+    <div class="max-w-6xl mx-auto px-4 py-2 flex flex-wrap md:flex-nowrap items-center gap-x-4 gap-y-2">
+      <a href="/" class="order-1 flex items-center gap-2 sm:gap-3 rounded-lg">
+        <img src="{% static 'img/logo.png' %}" alt="" width="500" height="500" class="h-14 w-14 md:h-[72px] md:w-[72px] shrink-0 object-contain">
         <span class="flex flex-col leading-tight">
           <span class="font-extrabold text-marinho text-base sm:text-lg tracking-wide">AQUAWOMAN</span>
           <span class="text-gray-600 text-[11px] sm:text-xs">O segredo está na limpeza!</span>
         </span>
+        <span class="sr-only">— página inicial</span>
       </a>
 
+      {% block busca_topo %}
+      <div class="order-4 w-full md:order-2 md:w-auto md:flex-1 md:max-w-md md:ml-3">
+        {% include 'partials/busca.html' with variante='topo' %}
+      </div>
+      {% endblock %}
+
       <!-- Desktop -->
-      <div class="hidden md:flex items-center gap-4 lg:gap-6">
+      <div class="order-3 hidden md:flex items-center gap-4 lg:gap-6 md:ml-auto">
         <a href="/" class="text-marinho text-sm font-bold border-b-[3px] pb-1 {% if request.path == '/' %}border-ciano{% else %}border-transparent hover:border-ciano/60{% endif %}" {% if request.path == '/' %}aria-current="page"{% endif %}>Início</a>
         <a href="/produtos/" class="text-marinho text-sm font-bold border-b-[3px] pb-1 {% if request.path == '/produtos/' %}border-ciano{% else %}border-transparent hover:border-ciano/60{% endif %}" {% if request.path == '/produtos/' %}aria-current="page"{% endif %}>Produtos</a>
         <a href="/meus-pedidos/" class="text-marinho text-sm font-bold border-b-[3px] pb-1 {% if request.path == '/meus-pedidos/' %}border-ciano{% else %}border-transparent hover:border-ciano/60{% endif %}" {% if request.path == '/meus-pedidos/' %}aria-current="page"{% endif %}>Meus Pedidos</a>
@@ -73,7 +81,7 @@
       </div>
 
       <!-- Mobile -->
-      <div class="flex md:hidden items-center gap-2">
+      <div class="order-2 ml-auto flex md:hidden items-center gap-2">
         <a href="/carrinho" class="bg-primary text-white text-sm font-bold px-3 py-2 rounded-full flex items-center gap-1 relative hover:bg-marinho transition">
           <i class="ti ti-shopping-cart text-base" aria-hidden="true"></i>
           <span class="sr-only">Carrinho, itens:</span>
@@ -101,12 +109,44 @@
       </a>
       {% endif %}
       {% if request.user.is_staff %}
-      <a href="/painel/" class="block text-marinho text-sm font-bold py-3">
+      <a href="/painel/" class="block text-marinho text-sm font-bold py-3 border-b border-borda">
         <i class="ti ti-layout-dashboard text-base align-middle" aria-hidden="true"></i> Painel
       </a>
       {% endif %}
+      {% block categorias_mobile %}
+      <p class="pt-4 pb-1 text-xs font-extrabold uppercase tracking-wide text-gray-600">Categorias</p>
+      <div class="grid grid-cols-2 gap-x-3">
+        <a href="{% url 'produtos:lista' %}" class="block text-marinho text-sm font-bold py-2.5 {% if request.path == '/produtos/' and not request.GET.categoria %}underline decoration-ciano decoration-[3px] underline-offset-8{% endif %}">Todas</a>
+        {% for categoria in categorias_menu %}
+        <a href="{% url 'produtos:lista' %}?categoria={{ categoria.slug }}" class="block text-marinho text-sm font-bold py-2.5 {% if request.path == '/produtos/' and request.GET.categoria == categoria.slug %}underline decoration-ciano decoration-[3px] underline-offset-8{% endif %}">{{ categoria.nome }}</a>
+        {% endfor %}
+      </div>
+      {% endblock %}
     </div>
   </nav>
+
+  {% block barra_categorias %}
+  <!-- Barra de categorias (só no desktop): Todas + as 7 com mais produtos; o resto fica em "Mais".
+       Os nomes são compridos: abaixo de 1280 px só cabem 3 (a partir de 768 px) ou 4 (a partir de 1024 px); as outras passam para o "Mais". -->
+  <nav aria-label="Categorias" class="hidden md:block bg-primary text-white">
+    <div class="max-w-6xl xl:max-w-7xl mx-auto px-4 h-11 flex items-center gap-4 text-[13px] font-bold whitespace-nowrap">
+      <a href="{% url 'produtos:lista' %}" class="rounded {% if request.path == '/produtos/' and not request.GET.categoria %}underline decoration-2 underline-offset-8{% else %}hover:underline underline-offset-8{% endif %}">Todas</a>
+      {% for categoria in categorias_menu|slice:":7" %}
+      <a href="{% url 'produtos:lista' %}?categoria={{ categoria.slug }}" class="rounded {% if forloop.counter > 4 %}hidden xl:inline{% elif forloop.counter > 3 %}hidden lg:inline{% endif %} {% if request.path == '/produtos/' and request.GET.categoria == categoria.slug %}underline decoration-2 underline-offset-8{% else %}hover:underline underline-offset-8{% endif %}">{{ categoria.nome }}</a>
+      {% endfor %}
+      {% if categorias_menu|length > 3 %}
+      <details class="relative js-menu-mais {% if categorias_menu|length <= 4 %}lg:hidden{% elif categorias_menu|length <= 7 %}xl:hidden{% endif %}">
+        <summary class="flex cursor-pointer list-none items-center gap-1 rounded hover:underline underline-offset-8">Mais <i class="ti ti-chevron-down text-base" aria-hidden="true"></i></summary>
+        <div class="absolute right-0 top-full z-50 mt-1 w-72 rounded-2xl bg-white p-2 text-sm text-marinho shadow-[0_14px_30px_rgba(11,42,111,0.18)]">
+          {% for categoria in categorias_menu|slice:"3:" %}
+          <a href="{% url 'produtos:lista' %}?categoria={{ categoria.slug }}" class="block rounded-xl px-3 py-2.5 hover:bg-gelo {% if forloop.counter0 == 0 %}lg:hidden{% elif forloop.counter0 < 4 %}xl:hidden{% endif %} {% if request.path == '/produtos/' and request.GET.categoria == categoria.slug %}bg-gelo underline decoration-2 underline-offset-4{% endif %}">{{ categoria.nome }}</a>
+          {% endfor %}
+        </div>
+      </details>
+      {% endif %}
+    </div>
+  </nav>
+  {% endblock %}
 
   {% if messages %}
   <div class="fixed top-6 left-1/2 -translate-x-1/2 w-[calc(100%-2rem)] max-w-[400px] flex flex-col gap-2 z-[9998] pointer-events-none">
@@ -130,39 +170,29 @@
     {% block content %}{% endblock %}
   </main>
 
-  <footer class="bg-primary text-white rounded-t-[30px] mt-12">
-    <div class="max-w-6xl mx-auto px-4 py-5">
-      <!-- Desktop -->
-      <div class="hidden md:flex justify-between items-center">
-        <span class="text-sm">
-          <i class="ti ti-truck text-base align-middle" aria-hidden="true"></i> Fazemos entregas
-        </span>
-        <span class="text-sm">© 2026 Aquawoman · Limpeza e Descartáveis</span>
-        <span class="text-sm">
-          <i class="ti ti-brand-whatsapp text-base align-middle" aria-hidden="true"></i> 94 984000463
-        </span>
-      </div>
-      <!-- Mobile -->
-      <div class="flex md:hidden flex-col items-center gap-2 text-center">
-        <span class="text-sm">
-          <i class="ti ti-truck text-base align-middle" aria-hidden="true"></i> Fazemos entregas
-        </span>
-        <span class="text-sm">© 2026 Aquawoman · Limpeza e Descartáveis</span>
-        <span class="text-sm">
-          <i class="ti ti-brand-whatsapp text-base align-middle" aria-hidden="true"></i> 94 984000463
-        </span>
-      </div>
+  <footer class="bg-primary text-white rounded-t-[30px] mt-12 pb-20 md:pb-0">
+    <div class="max-w-6xl mx-auto px-4 py-5 flex flex-col md:flex-row items-center justify-between gap-2 text-center text-sm">
+      <span><i class="ti ti-truck-delivery text-base align-middle" aria-hidden="true"></i> Entrega grátis em Parauapebas</span>
+      <span>© 2026 Aquawoman · Limpeza e Descartáveis</span>
+      <a href="{% link_whatsapp %}" target="_blank" rel="noopener" class="rounded underline-offset-4 hover:underline">
+        <i class="ti ti-brand-whatsapp text-base align-middle" aria-hidden="true"></i> {{ LOJA.telefone_exibicao }}<span class="sr-only"> (abre o WhatsApp)</span>
+      </a>
     </div>
   </footer>
 
-  <!-- Toast carrinho -->
-  <div id="toast" style="display:none;" class="fixed top-6 left-1/2 -translate-x-1/2 w-72 bg-white rounded-cartao border border-borda shadow-suave p-5 text-center z-[9999]">
-    <div class="text-3xl mb-2" aria-hidden="true">🛒</div>
-    <div class="font-bold text-marinho mb-1">Produto adicionado!</div>
-    <div class="text-sm text-gray-600">Item adicionado ao seu carrinho.</div>
-  </div>
+  {% block botao_zap %}
+  <!-- Botão flutuante do WhatsApp (não aparece no checkout, no carrinho nem no painel). -->
+  <a href="{% link_whatsapp 'Olá! Vim pelo site da Aquawoman.' %}" target="_blank" rel="noopener" aria-label="Falar no WhatsApp"
+    class="fixed bottom-4 right-4 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-whatsapp text-marinho shadow-lg transition hover:brightness-95 {% block zap_extra %}{% endblock %}">
+    <i class="ti ti-brand-whatsapp text-3xl" aria-hidden="true"></i>
+  </a>
+  {% endblock %}
+
+  <!-- Aviso curto (ex.: "Produto adicionado ao carrinho"). O texto entra por mostrarAviso() no main.js. -->
+  <div id="aviso" role="status" aria-live="polite" class="pointer-events-none fixed left-1/2 top-6 z-[9999] w-[calc(100%-2rem)] max-w-[400px] -translate-x-1/2"></div>
 
   <script src="{% static 'js/main.js' %}" defer></script>
+  {% block js_busca %}<script src="{% static 'js/busca.js' %}" defer></script>{% endblock %}
 
   {% block extra_js %}{% endblock %}
 

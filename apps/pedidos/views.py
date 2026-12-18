@@ -45,11 +45,28 @@ def carrinho_detalhe(request):
     }
     return render(request, 'pedidos/carrinho.html', context)
 
+QUANTIDADE_MAXIMA_POR_PEDIDO = 99
+
+
+def _quantidade_do_post(request):
+    """Quantidade enviada ao adicionar (padrão 1 se o campo não vier). Só inteiro de 1 a 99; senão None."""
+    if 'quantidade' not in request.POST:
+        return 1
+    texto = request.POST['quantidade'].strip()
+    if not (texto.isascii() and texto.isdigit()):
+        return None
+    quantidade = int(texto)
+    return quantidade if 1 <= quantidade <= QUANTIDADE_MAXIMA_POR_PEDIDO else None
+
+
 @require_POST
 def carrinho_adicionar(request, produto_id):
     carrinho = Carrinho(request)
     produto = get_object_or_404(Produto, id=produto_id, ativo=True)
-    coube = carrinho.adicionar(produto)
+    pedida = _quantidade_do_post(request)
+    if pedida is None:
+        return HttpResponseBadRequest('Quantidade inválida.')
+    coube = carrinho.adicionar(produto, pedida)
     quantidade = len(carrinho)
     response = HttpResponse(f'''
         <span id="carrinho-contador"
@@ -57,7 +74,15 @@ def carrinho_adicionar(request, produto_id):
             {quantidade}
         </span>
     ''', status=200 if coube else 409)
-    response['HX-Trigger'] = f'{{"atualizarContador": "{quantidade}"}}'
+    eventos = {'atualizarContador': str(quantidade)}
+    if not coube:
+        # Acima do estoque não é erro: o carrinho ficou no máximo e o cliente é avisado (main.js mostra o aviso).
+        if produto.estoque <= 0:
+            eventos['avisoCarrinho'] = 'Produto sem estoque.'
+        else:
+            unidades = f'{produto.estoque} unidade' + ('' if produto.estoque == 1 else 's')
+            eventos['avisoCarrinho'] = f'Só há {unidades} em estoque; o carrinho ficou com o máximo.'
+    response['HX-Trigger'] = json.dumps(eventos)  # ensure_ascii: acentos viram \uXXXX, seguro num cabeçalho
     return response
 
 @require_POST

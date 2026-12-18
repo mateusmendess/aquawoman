@@ -1,0 +1,112 @@
+{% extends 'base.html' %}
+{% load static visual loja %}
+
+{% block title %}{{ produto.nome }} — Aquawoman{% endblock %}
+{% block description %}{{ meta_descricao }}{% endblock %}
+{% block og_title %}{{ produto.nome }} — Aquawoman{% endblock %}
+{% block og_description %}{{ meta_descricao }}{% endblock %}
+{% block og_image %}{% if og_imagem %}{{ og_imagem }}{% else %}https://i.imgur.com/zcuKAhS.png{% endif %}{% endblock %}
+
+{# No celular o botão flutuante cobriria o "Adicionar ao carrinho"; a página já tem "Perguntar sobre este produto". #}
+{% block zap_extra %}max-md:hidden{% endblock %}
+
+{% block content %}
+<div class="mx-auto w-full max-w-6xl px-4 py-6">
+
+  <nav aria-label="Você está em" class="mb-4 text-[13px] text-gray-700">
+    <ol class="flex flex-wrap items-center gap-x-2 gap-y-1">
+      <li><a href="{% url 'produtos:home' %}" class="rounded underline">Início</a></li>
+      <li aria-hidden="true">›</li>
+      <li><a href="{% url 'produtos:lista' %}" class="rounded underline">Produtos</a></li>
+      <li aria-hidden="true">›</li>
+      <li><a href="{% url 'produtos:lista' %}?categoria={{ produto.categoria.slug }}" class="rounded underline">{{ produto.categoria.nome }}</a></li>
+      <li aria-hidden="true">›</li>
+      <li><b class="text-marinho" aria-current="page">{{ produto.nome }}</b></li>
+    </ol>
+  </nav>
+
+  <div class="grid gap-8 md:grid-cols-2">
+    <!-- Foto grande, ou o ícone da categoria em quadro azul-claro quando não há foto -->
+    <div>
+      {% if produto.foto %}
+      <div class="flex h-72 items-center justify-center rounded-[26px] border border-borda bg-white p-4 md:h-[420px]">
+        <img src="{{ produto.foto.url }}" alt="{{ produto.nome }}" width="600" height="600" class="max-h-full max-w-full object-contain">
+      </div>
+      {% else %}
+      <div class="flex h-72 items-center justify-center rounded-[26px] border border-borda bg-agua text-8xl text-primary md:h-[420px] md:text-9xl" role="img" aria-label="Ícone da categoria {{ produto.categoria.nome }}">
+        <i class="ti {{ produto.categoria|icone_categoria }}" aria-hidden="true"></i>
+      </div>
+      {% endif %}
+    </div>
+
+    <div>
+      <p class="text-sm text-gray-700">{{ produto.categoria.nome }}{% if produto.codigo %} · Código {{ produto.codigo }}{% endif %}</p>
+      <h1 class="mb-2 mt-1 text-2xl font-extrabold leading-tight text-marinho md:text-[28px]">{{ produto.nome }}</h1>
+      <p class="mb-2 mt-4 whitespace-nowrap text-4xl font-extrabold text-marinho">R$ {{ produto.preco|floatformat:2 }}</p>
+
+      {% if produto.estoque == 0 %}
+      <span class="inline-flex items-center gap-1.5 rounded-full bg-gray-200 px-3 py-1 text-[13px] font-extrabold text-gray-700"><i class="ti ti-circle-x" aria-hidden="true"></i> Sem estoque</span>
+      {% elif produto.estoque <= 5 %}
+      <span class="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-3 py-1 text-[13px] font-extrabold text-amber-900"><i class="ti ti-alert-circle" aria-hidden="true"></i> {% if produto.estoque == 1 %}Última unidade{% else %}Últimas {{ produto.estoque }} unidades{% endif %}</span>
+      {% else %}
+      <span class="inline-flex items-center gap-1.5 rounded-full bg-[#e6f6ec] px-3 py-1 text-[13px] font-extrabold text-[#14602f]"><i class="ti ti-circle-check" aria-hidden="true"></i> Em estoque</span>
+      {% endif %}
+
+      <div class="my-5 flex flex-wrap items-center gap-3">
+        {% if produto.estoque > 0 %}
+        <div class="flex items-center rounded-full border-2 border-campo bg-white">
+          <button type="button" data-acao="quantidade-menos" aria-label="Diminuir quantidade" class="flex h-11 w-11 items-center justify-center rounded-full text-xl font-extrabold text-marinho hover:bg-gelo disabled:cursor-not-allowed disabled:text-gray-500">
+            <i class="ti ti-minus" aria-hidden="true"></i>
+          </button>
+          <label for="produto-quantidade" class="sr-only">Quantidade</label>
+          <input type="number" id="produto-quantidade" name="quantidade" value="1" min="1" max="{{ quantidade_maxima }}" inputmode="numeric"
+            class="h-11 w-14 border-0 bg-transparent p-0 text-center text-lg font-extrabold text-marinho [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none">
+          <button type="button" data-acao="quantidade-mais" aria-label="Aumentar quantidade" class="flex h-11 w-11 items-center justify-center rounded-full text-xl font-extrabold text-marinho hover:bg-gelo disabled:cursor-not-allowed disabled:text-gray-500">
+            <i class="ti ti-plus" aria-hidden="true"></i>
+          </button>
+        </div>
+        <button type="button" class="btn btn-primario min-w-[200px] flex-1 !min-h-[52px] text-base"
+          hx-post="{% url 'pedidos:carrinho_adicionar' produto.id %}"
+          hx-include="#produto-quantidade"
+          hx-target="#carrinho-contador"
+          hx-swap="outerHTML"
+          hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
+          <i class="ti ti-shopping-cart-plus text-xl" aria-hidden="true"></i> Adicionar ao carrinho
+        </button>
+        {% else %}
+        <button type="button" disabled class="btn w-full !min-h-[52px] text-base">Sem estoque</button>
+        {% endif %}
+      </div>
+
+      <a href="{% link_whatsapp texto_whatsapp %}" target="_blank" rel="noopener" class="btn btn-secundario w-full !min-h-[48px]">
+        <i class="ti ti-brand-whatsapp text-xl" aria-hidden="true"></i> Perguntar sobre este produto
+      </a>
+
+      <div class="cartao mt-5 grid grid-cols-1 divide-y divide-borda text-sm font-bold text-marinho sm:grid-cols-2 sm:divide-x sm:divide-y-0">
+        <p class="flex items-center gap-2 p-3.5"><i class="ti ti-truck-delivery text-2xl text-primary" aria-hidden="true"></i> Entrega grátis em {{ LOJA.cidade }}</p>
+        <p class="flex items-center gap-2 p-3.5"><i class="ti ti-map-pin text-2xl text-primary" aria-hidden="true"></i> Retirada na loja</p>
+      </div>
+    </div>
+  </div>
+
+  {% if produto.descricao.strip %}
+  <section aria-labelledby="titulo-descricao" class="mt-8">
+    <h2 id="titulo-descricao" class="mb-2 text-xl font-extrabold text-marinho">Descrição</h2>
+    <p class="max-w-3xl whitespace-pre-line text-gray-800">{{ produto.descricao }}</p>
+  </section>
+  {% endif %}
+
+  {% if parecidos %}
+  <section aria-labelledby="titulo-parecidos" class="mt-10">
+    <h2 id="titulo-parecidos" class="mb-4 text-[22px] font-extrabold text-marinho">Produtos parecidos</h2>
+    <div class="grid grid-cols-2 gap-4 md:grid-cols-4">
+      {% for produto in parecidos %}{% include 'produtos/partials/cartao_produto.html' %}{% endfor %}
+    </div>
+  </section>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/produto.js' %}" defer></script>
+{% endblock %}
