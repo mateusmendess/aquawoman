@@ -40,12 +40,12 @@
         <div class="mb-4">
           <p class="rotulo" id="lbl-recebimento">Como quer receber?</p>
           <div class="grid grid-cols-2 gap-2" role="group" aria-labelledby="lbl-recebimento">
-            <button type="button" class="ck-opt active flex flex-col items-center" aria-pressed="true" onclick="selecionarRecebimento(this, 'entrega')">
+            <button type="button" class="ck-opt active flex flex-col items-center" aria-pressed="true" data-acao="selecionar-recebimento" data-valor="entrega">
               <span class="block text-lg mb-1" aria-hidden="true">🚚</span>
               <span class="block text-xs font-bold text-gray-800">Entrega em casa</span>
               <span class="block text-xs text-gray-600">No seu endereço</span>
             </button>
-            <button type="button" class="ck-opt flex flex-col items-center" aria-pressed="false" onclick="selecionarRecebimento(this, 'retirada')">
+            <button type="button" class="ck-opt flex flex-col items-center" aria-pressed="false" data-acao="selecionar-recebimento" data-valor="retirada">
               <span class="block text-lg mb-1" aria-hidden="true">🏪</span>
               <span class="block text-xs font-bold text-gray-800">Retirada na loja</span>
               <span class="block text-xs text-gray-600">Você busca na loja</span>
@@ -61,14 +61,14 @@
             placeholder="Rua, número, bairro, cidade">{{ cliente.endereco }}</textarea>
 
           <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-            <button type="button" id="btn-abrir-mapa" onclick="toggleMapa()" class="btn btn-secundario text-xs !min-h-[36px] !px-3 !py-1">
+            <button type="button" id="btn-abrir-mapa" data-acao="alternar-mapa" class="btn btn-secundario text-xs !min-h-[36px] !px-3 !py-1">
               <i class="ti ti-map-pin" style="font-size:14px;" aria-hidden="true"></i>
               Selecionar no mapa
             </button>
             <span id="pin-badge" style="display:none;" class="items-center gap-1.5 bg-green-100 text-green-900 text-xs font-bold px-3 py-1 rounded-full">
               <i class="ti ti-map-pin" style="font-size:13px;" aria-hidden="true"></i>
               Local marcado no mapa
-              <button type="button" onclick="removerPin()" class="ml-1 text-xs font-bold underline"><span aria-hidden="true">✕</span> remover</button>
+              <button type="button" data-acao="remover-pin" class="ml-1 text-xs font-bold underline"><span aria-hidden="true">✕</span> remover</button>
             </span>
           </div>
 
@@ -105,17 +105,17 @@
         <div class="mb-4">
           <p class="rotulo" id="lbl-pagamento">Como quer pagar?</p>
           <div class="grid grid-cols-3 gap-2" role="group" aria-labelledby="lbl-pagamento">
-            <button type="button" class="ck-pay active flex flex-col items-center" aria-pressed="true" onclick="selecionarPagamento(this, 'dinheiro')">
+            <button type="button" class="ck-pay active flex flex-col items-center" aria-pressed="true" data-acao="selecionar-pagamento" data-valor="dinheiro">
               <span class="block text-lg mb-1" aria-hidden="true">💵</span>
               <span class="block text-xs font-bold text-gray-800">Dinheiro</span>
               <span class="block text-xs text-gray-600 quando-sub">Na entrega</span>
             </button>
-            <button type="button" class="ck-pay flex flex-col items-center" aria-pressed="false" onclick="selecionarPagamento(this, 'pix')">
+            <button type="button" class="ck-pay flex flex-col items-center" aria-pressed="false" data-acao="selecionar-pagamento" data-valor="pix">
               <span class="block text-lg mb-1" aria-hidden="true">📱</span>
               <span class="block text-xs font-bold text-gray-800">Pix</span>
               <span class="block text-xs text-gray-600 quando-sub">Online ou na entrega</span>
             </button>
-            <button type="button" class="ck-pay flex flex-col items-center" aria-pressed="false" onclick="selecionarPagamento(this, 'cartao')">
+            <button type="button" class="ck-pay flex flex-col items-center" aria-pressed="false" data-acao="selecionar-pagamento" data-valor="cartao">
               <span class="block text-lg mb-1" aria-hidden="true">💳</span>
               <span class="block text-xs font-bold text-gray-800">Cartão</span>
               <span class="block text-xs text-gray-600 quando-sub">Online ou na entrega</span>
@@ -127,12 +127,12 @@
         <div class="mb-2 hidden" id="quando-pagar">
           <p class="rotulo" id="lbl-quando">Quando quer pagar?</p>
           <div class="grid grid-cols-2 gap-2" role="group" aria-labelledby="lbl-quando">
-            <button type="button" class="ck-when active flex flex-col items-center" aria-pressed="true" onclick="selecionarQuando(this, 'agora')">
+            <button type="button" class="ck-when active flex flex-col items-center" aria-pressed="true" data-acao="selecionar-quando" data-valor="agora">
               <span class="block text-lg mb-1" aria-hidden="true">⚡</span>
               <span class="block text-xs font-bold text-gray-800">Agora online</span>
               <span class="block text-xs text-gray-600">Confirmação mais rápida</span>
             </button>
-            <button type="button" class="ck-when flex flex-col items-center" aria-pressed="false" onclick="selecionarQuando(this, 'depois')">
+            <button type="button" class="ck-when flex flex-col items-center" aria-pressed="false" data-acao="selecionar-quando" data-valor="depois">
               <span class="block text-lg mb-1" aria-hidden="true">🤝</span>
               <span class="block text-xs font-medium text-gray-700" id="quando-lbl">Na entrega</span>
               <span class="block text-xs text-gray-600">Combina na hora</span>
@@ -143,7 +143,7 @@
 
         <!-- Botão visível só no desktop -->
         <div class="hidden md:block">
-          <button type="button" id="btn-confirmar" onclick="confirmarPedido()"
+          <button type="button" id="btn-confirmar" data-acao="confirmar-pedido"
             class="btn btn-primario w-full">
             Confirmar pedido →
           </button>
@@ -173,7 +173,7 @@
 
         <!-- Botão visível só no mobile -->
         <div class="md:hidden mt-4">
-          <button type="button" id="btn-confirmar-mobile" onclick="confirmarPedido()"
+          <button type="button" id="btn-confirmar-mobile" data-acao="confirmar-pedido"
             class="btn btn-primario w-full">
             Confirmar pedido →
           </button>
@@ -188,252 +188,8 @@
 
 </div>
 
-{% block extra_js %}
-<script>
-var mapaCheckout = null;
-var markerCheckout = null;
-var mapaRetirada = null;
-
-function atualizarBadgePin(temPin) {
-  document.getElementById('pin-badge').style.display = temPin ? 'inline-flex' : 'none';
-}
-
-function removerPin() {
-  if (markerCheckout) {
-    mapaCheckout.removeLayer(markerCheckout);
-    markerCheckout = null;
-  }
-  fetch('/salvar-localizacao/', {
-    method: 'POST',
-    headers: {'X-CSRFToken': '{{ csrf_token }}', 'Content-Type': 'application/json'},
-    body: JSON.stringify({lat: null, lng: null})
-  });
-  atualizarBadgePin(false);
-}
-
-function toggleMapa() {
-  var box = document.getElementById('mapa-box');
-  var btn = document.getElementById('btn-abrir-mapa');
-  var aberto = box.style.display === 'block';
-  if (aberto) {
-    box.style.display = 'none';
-    btn.innerHTML = '<i class="ti ti-map-pin text-primary" style="font-size:14px;" aria-hidden="true"></i> Selecionar no mapa';
-  } else {
-    box.style.display = 'block';
-    btn.innerHTML = '<i class="ti ti-map-pin text-primary" style="font-size:14px;" aria-hidden="true"></i> Fechar mapa';
-    setTimeout(function() {
-      iniciarMapaCheckout();
-      if (mapaCheckout) mapaCheckout.invalidateSize();
-    }, 150);
-  }
-}
-
-function iniciarMapaCheckout() {
-  if (mapaCheckout) return;
-  var mapaDiv = document.getElementById('mapa-checkout');
-  var mapaLat = parseFloat(mapaDiv.dataset.lat);
-  var mapaLng = parseFloat(mapaDiv.dataset.lng);
-  mapaCheckout = L.map('mapa-checkout').setView([mapaLat, mapaLng], 14);
-  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    attribution: '© OpenStreetMap'
-  }).addTo(mapaCheckout);
-
-  var lojaIcon = L.divIcon({
-    html: '<div style="background:#1A3FAA;color:white;border-radius:50%;width:28px;height:28px;display:flex;align-items:center;justify-content:center;font-size:14px;border:2px solid white;box-shadow:0 2px 6px rgba(0,0,0,0.3);">🏪</div>',
-    iconSize: [28, 28], iconAnchor: [14, 14], className: ''
-  });
-  L.marker([-6.066532, -49.866094], {icon: lojaIcon}).addTo(mapaCheckout).bindPopup('Aquawoman — Loja');
-
-  if (mapaDiv.dataset.temLocalizacao === '1') {
-    markerCheckout = L.marker([mapaLat, mapaLng]).addTo(mapaCheckout);
-    atualizarBadgePin(true);
-  } else {
-    atualizarBadgePin(false);
-  }
-
-  mapaCheckout.on('click', function(e) {
-    var latlng = e.latlng;
-    if (markerCheckout) { markerCheckout.setLatLng(latlng); }
-    else { markerCheckout = L.marker(latlng).addTo(mapaCheckout); }
-
-    fetch('https://nominatim.openstreetmap.org/reverse?format=json&lat=' + latlng.lat + '&lon=' + latlng.lng)
-      .then(function(r) { return r.json(); })
-      .then(function(data) {
-        document.getElementById('input-endereco').value = data.display_name || '';
-      });
-
-    fetch('/salvar-localizacao/', {
-      method: 'POST',
-      headers: {'X-CSRFToken': '{{ csrf_token }}', 'Content-Type': 'application/json'},
-      body: JSON.stringify({lat: latlng.lat, lng: latlng.lng})
-    });
-
-    atualizarBadgePin(true);
-  });
-
-  document.getElementById('input-endereco').addEventListener('input', function() {
-    if (markerCheckout) {
-      mapaCheckout.removeLayer(markerCheckout);
-      markerCheckout = null;
-      fetch('/salvar-localizacao/', {
-        method: 'POST',
-        headers: {'X-CSRFToken': '{{ csrf_token }}', 'Content-Type': 'application/json'},
-        body: JSON.stringify({lat: null, lng: null})
-      });
-      atualizarBadgePin(false);
-    }
-  });
-
-  document.getElementById('input-endereco').addEventListener('keydown', function(e) {
-    if (e.key === 'Enter') {
-      e.preventDefault();
-      var val = this.value.trim().split(',')[0];
-      if (val.length < 5) return;
-      fetch('/geocodificar/?q=' + encodeURIComponent(val + ', Parauapebas'))
-        .then(function(r) { return r.json(); })
-        .then(function(data) {
-          if (data && data.length > 0) {
-            var lat = parseFloat(data[0].lat);
-            var lng = parseFloat(data[0].lon);
-            mapaCheckout.setView([lat, lng], 16);
-          }
-        })
-        .catch(function() {});
-    }
-  });
-}
-
-function iniciarMapaRetirada() {
-  if (mapaRetirada) return;
-  var LOJA_LAT = -6.066532, LOJA_LNG = -49.866094;
-  mapaRetirada = L.map('mapa-retirada').setView([LOJA_LAT, LOJA_LNG], 16);
-  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    attribution: '© OpenStreetMap'
-  }).addTo(mapaRetirada);
-  var lojaIcon = L.divIcon({
-    html: '<div style="background:#1A3FAA;color:white;border-radius:50%;width:28px;height:28px;display:flex;align-items:center;justify-content:center;font-size:14px;border:2px solid white;box-shadow:0 2px 6px rgba(0,0,0,0.3);">🏪</div>',
-    iconSize: [28, 28], iconAnchor: [14, 28], className: ''
-  });
-  L.marker([LOJA_LAT, LOJA_LNG], {icon: lojaIcon}).addTo(mapaRetirada).bindPopup('Aquawoman');
-}
-
-document.addEventListener('DOMContentLoaded', function() {
-  // mapa iniciado apenas quando aberto
-});
-</script>
-
-<script>
-var tipoRecebimento = 'entrega';
-var tipoPagamento = 'dinheiro';
-var tipoQuando = 'depois';
-
-function atualizarBotaoCheckout() {
-  const btns = [
-    document.getElementById('btn-confirmar'),
-    document.getElementById('btn-confirmar-mobile')
-  ];
-  const info = document.getElementById('info-btn');
-  const infoDesktop = document.getElementById('info-btn-desktop');
-  const local = tipoRecebimento === 'entrega' ? 'na entrega' : 'na retirada';
-  const acao = tipoRecebimento === 'entrega' ? 'Confirmar pedido →' : 'Confirmar retirada →';
-
-  btns.forEach(function(btn) {
-    if (!btn) return;
-    if (tipoPagamento === 'dinheiro') {
-      btn.textContent = acao;
-      btn.className = 'w-full bg-primary text-white py-3 rounded-xl font-medium hover:bg-marinho transition';
-      document.getElementById('input-pagamento').value = 'entrega';
-    } else if (tipoPagamento === 'pix') {
-      if (tipoQuando === 'agora') {
-        btn.textContent = 'Pagar agora via Pix →';
-        btn.className = 'w-full bg-primary text-white py-3 rounded-xl font-medium hover:bg-marinho transition';
-        document.getElementById('input-pagamento').value = 'online';
-      } else {
-        btn.textContent = acao;
-        btn.className = 'w-full bg-primary text-white py-3 rounded-xl font-medium hover:bg-marinho transition';
-        document.getElementById('input-pagamento').value = 'entrega';
-      }
-    } else if (tipoPagamento === 'cartao') {
-      if (tipoQuando === 'agora') {
-        btn.textContent = 'Pagar agora com Cartão →';
-        btn.className = 'w-full bg-primary text-white py-3 rounded-xl font-medium hover:bg-marinho transition';
-        document.getElementById('input-pagamento').value = 'online';
-      } else {
-        btn.textContent = acao;
-        btn.className = 'w-full bg-primary text-white py-3 rounded-xl font-medium hover:bg-marinho transition';
-        document.getElementById('input-pagamento').value = 'entrega';
-      }
-    }
-  });
-
-  var texto = '';
-  if (tipoPagamento === 'dinheiro') {
-    texto = `Você paga em dinheiro ${local}`;
-  } else if (tipoPagamento === 'pix') {
-    texto = tipoQuando === 'agora'
-      ? 'Você será redirecionado para pagar via Pix agora'
-      : `Você paga via Pix ${local}`;
-  } else if (tipoPagamento === 'cartao') {
-    texto = tipoQuando === 'agora'
-      ? 'Você será redirecionado para pagar com cartão agora'
-      : `Você paga no cartão ${local}`;
-  }
-
-  if (info) info.textContent = texto;
-  if (infoDesktop) infoDesktop.textContent = texto;
-}
-
-function selecionarRecebimento(el, tipo) {
-  document.querySelectorAll('.ck-opt').forEach(o => { o.classList.remove('active'); o.setAttribute('aria-pressed', 'false'); });
-  el.classList.add('active');
-  el.setAttribute('aria-pressed', 'true');
-  tipoRecebimento = tipo;
-  document.getElementById('campo-endereco').classList.toggle('hidden', tipo === 'retirada');
-  document.getElementById('box-retirada').classList.toggle('hidden', tipo === 'entrega');
-  document.getElementById('input-tipo-entrega').value = tipo;
-  document.getElementById('quando-lbl').textContent = tipo === 'entrega' ? 'Na entrega' : 'Na retirada';
-  document.getElementById('input-endereco').required = tipo === 'entrega';
-  atualizarBotaoCheckout();
-  if (tipo === 'retirada') {
-    setTimeout(function() {
-      iniciarMapaRetirada();
-      if (mapaRetirada) mapaRetirada.invalidateSize();
-    }, 100);
-  }
-}
-
-function selecionarPagamento(el, tipo) {
-  document.querySelectorAll('.ck-pay').forEach(p => { p.classList.remove('active'); p.setAttribute('aria-pressed', 'false'); });
-  el.classList.add('active');
-  el.setAttribute('aria-pressed', 'true');
-  tipoPagamento = tipo;
-  document.getElementById('input-forma-pagamento-tipo').value = tipo;
-  const quando = document.getElementById('quando-pagar');
-  if (tipo === 'pix' || tipo === 'cartao') {
-    quando.classList.remove('hidden');
-    document.querySelectorAll('.ck-when')[0].classList.add('active');
-    document.querySelectorAll('.ck-when')[1].classList.remove('active');
-    document.querySelectorAll('.ck-when')[0].setAttribute('aria-pressed', 'true');
-    document.querySelectorAll('.ck-when')[1].setAttribute('aria-pressed', 'false');
-    tipoQuando = 'agora';
-  } else {
-    quando.classList.add('hidden');
-    tipoQuando = 'depois';
-  }
-  atualizarBotaoCheckout();
-}
-
-function selecionarQuando(el, tipo) {
-  document.querySelectorAll('.ck-when').forEach(w => { w.classList.remove('active'); w.setAttribute('aria-pressed', 'false'); });
-  el.classList.add('active');
-  el.setAttribute('aria-pressed', 'true');
-  tipoQuando = tipo;
-  atualizarBotaoCheckout();
-}
-
-function confirmarPedido() {
-  document.getElementById('form-checkout').submit();
-}
-</script>
 {% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/checkout.js' %}" defer></script>
 {% endblock %}

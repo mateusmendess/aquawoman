@@ -8,6 +8,7 @@
   <meta name="description" content="{% block description %}Aquawoman — produtos de limpeza e descartáveis em Parauapebas. Fazemos entregas! Pix, cartão e dinheiro.{% endblock %}">
   <meta name="keywords" content="limpeza, descartáveis, Parauapebas, produtos de limpeza, entregas Parauapebas">
   <meta name="author" content="Aquawoman">
+  <meta name="csrf-token" content="{{ csrf_token }}">
   <meta name="google-site-verification" content="pnW6mNBhZxEj4GYdWEIO6lJX3iQoCghlwEtnwbvgZog" />
 
   <!-- Open Graph (WhatsApp, Facebook) -->
@@ -80,7 +81,7 @@
             {{ quantidade_carrinho|default:0 }}
           </span>
         </a>
-        <button type="button" id="btn-menu" onclick="toggleMenu()" class="text-marinho p-2 rounded-lg"
+        <button type="button" id="btn-menu" data-acao="alternar-menu" class="text-marinho p-2 rounded-lg"
           aria-label="Menu" aria-expanded="false" aria-controls="mobile-menu">
           <i class="ti ti-menu-2 text-2xl" aria-hidden="true"></i>
         </button>
@@ -106,14 +107,6 @@
       {% endif %}
     </div>
   </nav>
-
-  <script>
-  function toggleMenu() {
-    var menu = document.getElementById('mobile-menu');
-    var escondido = menu.classList.toggle('hidden');
-    document.getElementById('btn-menu').setAttribute('aria-expanded', escondido ? 'false' : 'true');
-  }
-  </script>
 
   {% if messages %}
   <div class="fixed top-6 left-1/2 -translate-x-1/2 w-[calc(100%-2rem)] max-w-[400px] flex flex-col gap-2 z-[9998] pointer-events-none">
@@ -169,49 +162,9 @@
     <div class="text-sm text-gray-600">Item adicionado ao seu carrinho.</div>
   </div>
 
-  <script src="{% static 'js/main.js' %}?v=5"></script>
-
-  <script>
-  document.body.addEventListener('atualizarContador', function(e) {
-    var qtd = e.detail.value;
-    var c1 = document.getElementById('carrinho-contador');
-    var c2 = document.getElementById('carrinho-contador-mobile');
-    if (c1) c1.textContent = qtd;
-    if (c2) c2.textContent = qtd;
-  });
-  </script>
+  <script src="{% static 'js/main.js' %}" defer></script>
 
   {% block extra_js %}{% endblock %}
-
-  <script>
-  document.body.addEventListener('htmx:afterRequest', function(e) {
-    if (e.detail.successful && e.detail.requestConfig && e.detail.requestConfig.path && e.detail.requestConfig.path.includes('adicionar')) {
-      var toast = document.getElementById('toast');
-      if (toast) {
-        toast.style.display = 'block';
-        setTimeout(function() { toast.style.display = 'none'; }, 1500);
-      }
-    }
-  });
-  </script>
-
-  <script>
-  // Erro e aviso ficam na tela até o usuário fechar; os demais saem sozinhos.
-  (function() {
-    document.querySelectorAll('.django-message').forEach(function(msg) {
-      var fechar = msg.querySelector('.js-fechar-mensagem');
-      if (fechar) {
-        fechar.addEventListener('click', function() { msg.remove(); });
-        return;
-      }
-      setTimeout(function() {
-        msg.style.transition = 'opacity 0.5s';
-        msg.style.opacity = '0';
-        setTimeout(function() { msg.remove(); }, 500);
-      }, 3000);
-    });
-  })();
-  </script>
 
 </body>
 </html>
