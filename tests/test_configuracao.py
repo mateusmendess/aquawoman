@@ -1,12 +1,10 @@
 import importlib
 import importlib.util
-import sys
 from pathlib import Path
 
 import pytest
 from django.core.exceptions import ImproperlyConfigured
 from django.core.management import call_command
-from django.urls import clear_url_caches
 
 SETTINGS_PY = Path(__file__).resolve().parent.parent / "core" / "settings.py"
 
@@ -45,16 +43,11 @@ def test_secret_key_vazia_o_app_recusa_subir(monkeypatch, sem_dotenv, valor):
         _importar_settings_novo()
 
 
-def test_check_roda_sem_mp_access_token(settings, monkeypatch):
-    settings.MP_ACCESS_TOKEN = None
-    # Forca o Django a importar de novo as views de pagamento (onde o SDK era criado).
-    for nome in ("apps.pagamentos.views", "apps.pagamentos.urls", "core.urls"):
-        monkeypatch.delitem(sys.modules, nome, raising=False)
-    clear_url_caches()
-    try:
-        call_command("check")
-    finally:
-        clear_url_caches()
+def test_pix_vem_das_variaveis_de_ambiente(monkeypatch, sem_dotenv):
+    monkeypatch.setenv("PIX_CHAVE", " chave-falsa ")
+    monkeypatch.setenv("PIX_NOME_RECEBEDOR", "Loja de Teste")
+    monkeypatch.delenv("PIX_CIDADE", raising=False)
+    assert _importar_settings_novo().LOJA["pix"] == {"chave": "chave-falsa", "nome": "Loja de Teste", "cidade": ""}
 
 
 def test_collectstatic_roda_em_pasta_vazia(settings, tmp_path):

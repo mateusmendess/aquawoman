@@ -57,8 +57,11 @@
   </div>
 
   <div class="flex justify-between items-center pt-3 mt-2">
-    <span class="text-xs text-gray-600">{{ pedido.get_forma_pagamento_display }} · {{ pedido.get_forma_recebimento_display }}</span>
+    <span class="text-xs text-gray-600">{{ pedido.rotulo_pagamento }} · {{ pedido.get_forma_recebimento_display }}</span>
     <span class="font-extrabold text-marinho whitespace-nowrap">R$ {{ pedido.total }}</span>
   </div>
+  {% if pedido.forma_pagamento == 'pix_agora' and pedido.status == 'pendente' %}
+  <a href="{% url 'pedidos:confirmacao' pedido.id %}" class="link-acao"><i class="ti ti-qrcode" aria-hidden="true"></i> Ver código Pix</a>
+  {% endif %}
 
 </div>

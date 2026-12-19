@@ -34,8 +34,6 @@ jobs:
       DATABASE_URL: postgres://postgres:senha-falsa-do-ci@localhost:5432/aquawoman_ci
       DEBUG: "False"
       ALLOWED_HOSTS: localhost
-      MP_ACCESS_TOKEN: token-falso-mp
-      MP_PUBLIC_KEY: chave-publica-falsa-mp
       RESEND_API_KEY: chave-falsa-resend
       CLOUDINARY_CLOUD_NAME: nome-falso
       CLOUDINARY_API_KEY: chave-falsa-cloudinary

@@ -6,7 +6,7 @@
 - Você (Claude Code): lê o código, programa, testa, abre o PR e, só depois do "faz o merge", mescla. Você é quem tem acesso ao repositório.
 
 ## O SISTEMA
-E-commerce de uma loja física de produtos de limpeza, descartáveis e piscina. Django + PostgreSQL (SQLite local), Tailwind, HTMX, Leaflet, Mercado Pago, Resend, Cloudinary, deploy no Railway direto da main. Detalhes em estrutura.md.
+E-commerce de uma loja física de produtos de limpeza, descartáveis e piscina. Django + PostgreSQL (SQLite local), Tailwind, HTMX, Leaflet, Pix sem intermediário, Resend, Cloudinary, deploy no Railway direto da main. Detalhes em estrutura.md.
 
 ## REGRAS DE OURO
 1. Leia antes de editar. Cada pedido traz uma lista "LEIA ANTES DE EDITAR": confirme linhas e nomes (podem ter mudado). Se o problema descrito NÃO existir ou for diferente, REPORTE e NÃO invente correção.
@@ -42,7 +42,7 @@ E-commerce de uma loja física de produtos de limpeza, descartáveis e piscina. 
 - Classes precisam aparecer inteiras no código (`text-red-700`, nunca `'text-' + cor`). Estilo com @apply vai no static/src/input.css, não no template.
 
 ## JAVASCRIPT (SÓ EM ARQUIVOS PRÓPRIOS)
-- JavaScript só em static/js/; nada de `<script>` com código nem `onclick`/`onchange`/`oninput` dentro das páginas (uma CSP futura vai recusá-los). Um arquivo por página: main.js (todas as páginas), busca.js (toda página com o campo de busca, ou seja, a loja inteira menos o painel), produto.js, produtos-lista.js, checkout.js e painel.js. Página nova com JS: arquivo novo em static/js/, carregado com `<script src="{% static 'js/x.js' %}" defer>` no `{% block extra_js %}` (fora do `{% block content %}`).
+- JavaScript só em static/js/; nada de `<script>` com código nem `onclick`/`onchange`/`oninput` dentro das páginas (uma CSP futura vai recusá-los). Um arquivo por página: main.js (todas as páginas), busca.js (toda página com o campo de busca, ou seja, a loja inteira menos o painel e o checkout), produto.js, produtos-lista.js, checkout.js, confirmacao.js e painel.js. Página nova com JS: arquivo novo em static/js/, carregado com `<script src="{% static 'js/x.js' %}" defer>` no `{% block extra_js %}` (fora do `{% block content %}`).
 - O HTML chama o JS por `data-acao="nome"` (argumentos em `data-valor`, `data-...`) ou por classe `js-...`; o JS escuta com delegação de eventos. Tokens e dados vão por `<meta name="csrf-token">` (função `csrfToken()` do main.js), atributos `data-` ou `{{ x|json_script:"id" }}`. Nenhum `{{ }}` ou `{% %}` dentro de arquivo .js.
 - O tests/test_js_proprio.py falha se alguém reintroduzir script inline ou onclick.
 

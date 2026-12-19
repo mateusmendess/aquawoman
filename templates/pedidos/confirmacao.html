@@ -1,79 +1,83 @@
 {% extends 'base.html' %}
-{% load static loja %}
+{% load static %}
 
-{% block title %}Pedido Confirmado — Aquawoman{% endblock %}
+{% block title %}Pedido nº {{ pedido.id }} — Aquawoman{% endblock %}
+
+{% block botao_zap %}{% endblock %}
 
 {% block content %}
-<div class="max-w-xl mx-auto px-4 py-12 text-center">
+<div class="mx-auto w-full max-w-xl px-4 pb-8 pt-6 text-center">
 
-  <!-- Ícone de sucesso -->
-  <div class="w-20 h-20 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-6">
-    <i class="ti ti-check text-4xl text-green-700" aria-hidden="true"></i>
+  <div class="mx-auto mb-2 flex h-16 w-16 items-center justify-center rounded-full bg-green-100">
+    <i class="ti ti-check text-4xl text-green-800" aria-hidden="true"></i>
+  </div>
+  <h1 class="text-2xl font-extrabold text-marinho">Pedido feito!</h1>
+  <p class="my-2"><span class="inline-block rounded-full bg-agua px-3 py-1 text-sm font-extrabold text-primary">Pedido nº {{ pedido.id }}</span></p>
+
+  {% if mostrar_pix %}
+  <section class="cartao mb-4 p-4" aria-labelledby="titulo-pix">
+    <h2 id="titulo-pix" class="font-extrabold text-marinho">Pague com Pix</h2>
+    {% if codigo_pix %}
+    <div class="mx-auto my-2 w-52" role="img" aria-label="QR Code do Pix">{{ qr_pix }}</div>
+    <p id="codigo-pix" class="mb-3 select-all break-all rounded-xl border border-dashed border-campo px-3 py-2 text-left font-mono text-xs text-gray-600">{{ codigo_pix }}</p>
+    <button type="button" id="btn-copiar" data-acao="copiar-pix" class="btn btn-secundario hidden w-full"><i class="ti ti-copy" aria-hidden="true"></i> Copiar código Pix</button>
+    <p id="aviso-copia" role="status" class="mt-2 text-sm font-bold text-green-800"></p>
+    {% else %}
+    <p class="my-2 text-sm text-gray-600">O código Pix não está disponível agora. Envie o pedido pelo WhatsApp e a loja manda a chave.</p>
+    {% endif %}
+    <p class="text-sm font-bold text-gray-600">Valor: <strong class="text-marinho">R$ {{ pedido.total|floatformat:2 }}</strong></p>
+  </section>
+  <ol class="mb-4 list-decimal space-y-1 pl-6 text-left text-sm font-bold text-gray-600">
+    <li>Pague no app do seu banco.</li>
+    <li>Envie o pedido e o comprovante pelo WhatsApp.</li>
+    <li>A loja confirma e separa seu pedido.</li>
+  </ol>
+  {% elif aguardando %}
+  <p class="mb-4 text-sm text-gray-600">Falta só um passo: envie o pedido para a loja pelo WhatsApp.</p>
+  {% endif %}
+
+  <section class="cartao mb-4 p-4 text-left text-sm" aria-label="Detalhes do pedido">
+    <dl class="space-y-1.5">
+      <div class="flex justify-between gap-4"><dt class="text-gray-600">Recebimento</dt><dd class="text-right font-bold text-marinho">{{ pedido.get_forma_recebimento_display }}</dd></div>
+      {% if pedido.forma_recebimento == 'entrega' %}
+      <div class="flex justify-between gap-4"><dt class="text-gray-600">Endereço</dt><dd class="min-w-0 break-words text-right font-bold text-marinho">{{ pedido.endereco }}</dd></div>
+      {% else %}
+      <div class="flex justify-between gap-4"><dt class="text-gray-600">Onde retirar</dt><dd class="text-right font-bold text-marinho">{{ LOJA.endereco_retirada }}</dd></div>
+      {% endif %}
+      <div class="flex justify-between gap-4"><dt class="text-gray-600">Pagamento</dt><dd class="text-right font-bold text-marinho">{{ pedido.rotulo_pagamento }}</dd></div>
+      {% if pedido.troco_para is not None %}
+      <div class="flex justify-between gap-4"><dt class="text-gray-600">Troco para</dt><dd class="font-bold text-marinho">R$ {{ pedido.troco_para|floatformat:2 }}</dd></div>
+      {% endif %}
+      {% if pedido.observacao %}
+      <div class="flex justify-between gap-4"><dt class="text-gray-600">Observação</dt><dd class="min-w-0 break-words text-right font-bold text-marinho">{{ pedido.observacao|linebreaksbr }}</dd></div>
+      {% endif %}
+    </dl>
+    <ul class="mt-3 border-t border-borda pt-2 text-gray-600">
+      {% for item in itens %}
+      <li class="flex justify-between gap-4 py-0.5"><span class="min-w-0 break-words">{{ item.quantidade }}× {{ item.produto.nome }}</span><span class="whitespace-nowrap">R$ {{ item.subtotal|floatformat:2 }}</span></li>
+      {% endfor %}
+    </ul>
+    <p class="mt-2 flex items-center justify-between font-extrabold text-marinho"><span>Total</span><span class="whitespace-nowrap text-xl">R$ {{ pedido.total|floatformat:2 }}</span></p>
+  </section>
+
+  {% if fora_da_cidade %}
+  <div class="mb-4 text-left">{% include 'pedidos/partials/checkout_aviso_cidade.html' with id='aviso-cidade' mostrar=True %}</div>
+  {% endif %}
+
+  <div class="alerta alerta-ok mb-4 text-left">
+    <i class="ti ti-clock" aria-hidden="true"></i>
+    <span>Situação: {% if aguardando %}aguardando confirmação da loja{% else %}{{ pedido.get_status_display|lower }}{% endif %}. Acompanhe em Meus Pedidos.</span>
   </div>
 
-  <h1 class="text-2xl font-extrabold text-marinho mb-2">Pedido confirmado!</h1>
-  <p class="text-gray-600 text-sm mb-8">Obrigado, <strong>{{ pedido.nome }}</strong>! Seu pedido foi recebido e em breve entraremos em contato.</p>
-
-  <!-- Detalhes do pedido -->
-  <div class="cartao p-6 text-left mb-6">
-    <h2 class="text-sm font-extrabold text-marinho mb-4">Detalhes do pedido #{{ pedido.id }}</h2>
-
-    <div class="space-y-3">
-      <div class="flex justify-between text-sm">
-        <span class="text-gray-600">Nome</span>
-        <span class="font-bold text-gray-900">{{ pedido.nome }}</span>
-      </div>
-      <div class="flex justify-between text-sm">
-        <span class="text-gray-600">Telefone</span>
-        <span class="font-bold text-gray-900">{{ pedido.telefone }}</span>
-      </div>
-      <div class="flex justify-between text-sm">
-        <span class="text-gray-600">Endereço</span>
-        <span class="font-bold text-gray-900 text-right max-w-48">{{ pedido.endereco }}</span>
-      </div>
-      <div class="flex justify-between text-sm">
-        <span class="text-gray-600">Pagamento</span>
-        <span class="font-bold text-gray-900">{{ pedido.get_forma_pagamento_display }}</span>
-      </div>
-      <div class="flex justify-between text-sm border-t border-borda pt-3 mt-3">
-        <span class="font-bold text-gray-700">Total</span>
-        <span class="font-extrabold text-marinho whitespace-nowrap">R$ {{ pedido.total }}</span>
-      </div>
-    </div>
-  </div>
-
-  <!-- Itens do pedido -->
-  <div class="cartao p-6 text-left mb-6">
-    <h2 class="text-sm font-extrabold text-marinho mb-4">Itens do pedido</h2>
-    {% for item in pedido.itens.all %}
-    <div class="flex justify-between items-center gap-3 py-2 border-b border-borda last:border-0">
-      <div>
-        <p class="text-sm text-gray-700">{{ item.produto.nome }}</p>
-        <p class="text-xs text-gray-600">{{ item.quantidade }}x · <span class="whitespace-nowrap">R$ {{ item.preco_unitario }}</span></p>
-      </div>
-      <p class="text-sm font-bold text-marinho whitespace-nowrap">R$ {{ item.subtotal }}</p>
-    </div>
-    {% endfor %}
-  </div>
-
-  <!-- WhatsApp -->
-  <div class="alerta alerta-ok flex-col items-center text-center !rounded-cartao p-4 mb-6">
-    <p class="text-sm mb-3">
-      <i class="ti ti-brand-whatsapp text-base align-middle" aria-hidden="true"></i>
-      Entraremos em contato pelo WhatsApp para confirmar a entrega!
-    </p>
-    {% with numero=pedido.id|stringformat:"s" %}
-    <a href="{% link_whatsapp 'Olá! Fiz o pedido #'|add:numero|add:' no site da Aquawoman.' %}"
-       target="_blank" rel="noopener"
-       class="btn btn-zap">
-      Chamar no WhatsApp
+  <div class="barra-acao">
+    <a href="{{ link_pedido }}" target="_blank" rel="noopener" class="btn btn-zap w-full">
+      <i class="ti ti-brand-whatsapp text-lg" aria-hidden="true"></i> Enviar pedido pelo WhatsApp<span class="sr-only"> (abre o WhatsApp)</span>
     </a>
-    {% endwith %}
+    <a href="{% url 'pedidos:meus_pedidos' %}" class="link-acao !min-h-[36px]">Ver meus pedidos</a>
   </div>
-
-  <a href="/" class="btn btn-primario px-8">
-    Continuar comprando
-  </a>
-
 </div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/confirmacao.js' %}" defer></script>
 {% endblock %}

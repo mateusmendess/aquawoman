@@ -1,196 +1,197 @@
 {% extends 'base.html' %}
 {% load static %}
 
-{% block title %}Checkout — Aquawoman{% endblock %}
+{% block title %}Finalizar pedido — Aquawoman{% endblock %}
 
-{# Sem o botão flutuante do WhatsApp nesta tela (pedido R2). #}
+{# Tela de compra: sem busca, sem barra de categorias e sem o botão flutuante do WhatsApp. #}
+{% block busca_topo %}{% endblock %}
+{% block barra_categorias %}{% endblock %}
+{% block js_busca %}{% endblock %}
 {% block botao_zap %}{% endblock %}
 
 {% block content %}
-<div class="max-w-3xl mx-auto px-4 py-8">
+{# Um formulário só, com 3 seções. Sem JavaScript as 3 aparecem juntas; o checkout.js mostra uma por vez. #}
+{# O que só serve com JavaScript nasce com "hidden" e a classe js-so. #}
+<div class="mx-auto w-full max-w-5xl px-4 pb-8 pt-4 md:pt-6">
+  <h1 class="sr-only">Finalizar pedido</h1>
 
-  <h1 class="text-2xl font-extrabold text-marinho mb-6"><span aria-hidden="true">📋</span> Finalizar Pedido</h1>
+  <ol id="passos" class="hidden max-w-xl gap-1.5" aria-label="Etapas do pedido">
+    <li class="passo" data-passo="1">Entrega</li>
+    <li class="passo" data-passo="2">Pagamento</li>
+    <li class="passo" data-passo="3">Revisar</li>
+  </ol>
 
-  <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+  <div class="lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start lg:gap-6">
 
-    <!-- Formulário -->
-    <div class="cartao p-6">
-      <h2 class="text-sm font-extrabold text-marinho mb-4">Seus dados</h2>
+    <form method="POST" action="{% url 'pedidos:checkout' %}" id="form-checkout" novalidate
+      data-etapa="{{ etapa_inicial }}" data-total="{{ total|stringformat:'s' }}" data-cidade="{{ LOJA.cidade }}">
+      {% csrf_token %}
 
-      <form method="POST" id="form-checkout">
-        {% csrf_token %}
-        <input type="hidden" name="pagamento" id="input-pagamento" value="entrega">
-        <input type="hidden" name="tipo_entrega" id="input-tipo-entrega" value="entrega">
-        <input type="hidden" name="forma_pagamento_tipo" id="input-forma-pagamento-tipo" value="dinheiro">
-
-        <div class="mb-4">
-          <label for="input-nome" class="rotulo">Nome completo</label>
-          <input type="text" name="nome" id="input-nome" required
-            class="campo"
-            placeholder="Seu nome completo"
-            value="{{ cliente.nome }}">
-        </div>
-
-        <div class="mb-4">
-          <label for="input-telefone" class="rotulo">Telefone / WhatsApp</label>
-          <input type="text" name="telefone" id="input-telefone" required
-            class="campo"
-            placeholder="(94) 9 0000-0000"
-            value="{{ cliente.telefone }}">
-        </div>
-
-        <!-- Como quer receber -->
-        <div class="mb-4">
-          <p class="rotulo" id="lbl-recebimento">Como quer receber?</p>
-          <div class="grid grid-cols-2 gap-2" role="group" aria-labelledby="lbl-recebimento">
-            <button type="button" class="ck-opt active flex flex-col items-center" aria-pressed="true" data-acao="selecionar-recebimento" data-valor="entrega">
-              <span class="block text-lg mb-1" aria-hidden="true">🚚</span>
-              <span class="block text-xs font-bold text-gray-800">Entrega em casa</span>
-              <span class="block text-xs text-gray-600">No seu endereço</span>
-            </button>
-            <button type="button" class="ck-opt flex flex-col items-center" aria-pressed="false" data-acao="selecionar-recebimento" data-valor="retirada">
-              <span class="block text-lg mb-1" aria-hidden="true">🏪</span>
-              <span class="block text-xs font-bold text-gray-800">Retirada na loja</span>
-              <span class="block text-xs text-gray-600">Você busca na loja</span>
-            </button>
-          </div>
-        </div>
-
-        <!-- Endereço de entrega -->
-        <div class="mb-4" id="campo-endereco">
-          <label for="input-endereco" class="rotulo">Endereço de entrega</label>
-          <textarea name="endereco" id="input-endereco" rows="3"
-            class="campo mb-2"
-            placeholder="Rua, número, bairro, cidade">{{ cliente.endereco }}</textarea>
-
-          <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-            <button type="button" id="btn-abrir-mapa" data-acao="alternar-mapa" class="btn btn-secundario text-xs !min-h-[36px] !px-3 !py-1">
-              <i class="ti ti-map-pin" style="font-size:14px;" aria-hidden="true"></i>
-              Selecionar no mapa
-            </button>
-            <span id="pin-badge" style="display:none;" class="items-center gap-1.5 bg-green-100 text-green-900 text-xs font-bold px-3 py-1 rounded-full">
-              <i class="ti ti-map-pin" style="font-size:13px;" aria-hidden="true"></i>
-              Local marcado no mapa
-              <button type="button" data-acao="remover-pin" class="ml-1 text-xs font-bold underline"><span aria-hidden="true">✕</span> remover</button>
-            </span>
-          </div>
-
-          <div id="mapa-box" style="display:none; margin-top:8px;">
-            <div id="mapa-checkout"
-              data-lat="{{ cliente_lat }}"
-              data-lng="{{ cliente_lng }}"
-              data-tem-localizacao="{% if cliente.latitude and cliente.longitude %}1{% else %}0{% endif %}"
-              style="height:220px; border-radius:16px; border:1px solid #CFE6F4; z-index:0;"></div>
-            <p class="text-xs text-gray-600 mt-2">Clique no mapa para marcar o local de entrega</p>
-          </div>
-        </div>
-
-        <!-- Endereço da loja -->
-        <div class="mb-4 hidden" id="box-retirada">
-          <div style="display:flex; align-items:center; gap:8px; margin-bottom:10px;">
-            <div class="bg-gelo" style="width:32px; height:32px; border-radius:8px; display:flex; align-items:center; justify-content:center; flex-shrink:0;">
-              <i class="ti ti-building-store text-primary" style="font-size:16px;" aria-hidden="true"></i>
-            </div>
-            <div>
-              <p style="font-size:13px; font-weight:700; color:#1f2937; margin:0;">Retirada na loja</p>
-              <p style="font-size:12px; color:#4b5563; margin:0;">Av. dos Ipês, nº 4 — Cidade Jardim, Parauapebas</p>
-            </div>
-          </div>
-          <div id="mapa-retirada" style="height:160px; border-radius:16px; border:1px solid #CFE6F4; margin-bottom:10px; z-index:0;"></div>
-          <a href="https://www.google.com/maps/dir//-6.066532,-49.866094" target="_blank" rel="noopener"
-            class="btn btn-primario w-full">
-            <i class="ti ti-brand-google-maps" style="font-size:15px;" aria-hidden="true"></i>
-            Como chegar — Google Maps
-          </a>
-        </div>
-
-        <!-- Como quer pagar -->
-        <div class="mb-4">
-          <p class="rotulo" id="lbl-pagamento">Como quer pagar?</p>
-          <div class="grid grid-cols-3 gap-2" role="group" aria-labelledby="lbl-pagamento">
-            <button type="button" class="ck-pay active flex flex-col items-center" aria-pressed="true" data-acao="selecionar-pagamento" data-valor="dinheiro">
-              <span class="block text-lg mb-1" aria-hidden="true">💵</span>
-              <span class="block text-xs font-bold text-gray-800">Dinheiro</span>
-              <span class="block text-xs text-gray-600 quando-sub">Na entrega</span>
-            </button>
-            <button type="button" class="ck-pay flex flex-col items-center" aria-pressed="false" data-acao="selecionar-pagamento" data-valor="pix">
-              <span class="block text-lg mb-1" aria-hidden="true">📱</span>
-              <span class="block text-xs font-bold text-gray-800">Pix</span>
-              <span class="block text-xs text-gray-600 quando-sub">Online ou na entrega</span>
-            </button>
-            <button type="button" class="ck-pay flex flex-col items-center" aria-pressed="false" data-acao="selecionar-pagamento" data-valor="cartao">
-              <span class="block text-lg mb-1" aria-hidden="true">💳</span>
-              <span class="block text-xs font-bold text-gray-800">Cartão</span>
-              <span class="block text-xs text-gray-600 quando-sub">Online ou na entrega</span>
-            </button>
-          </div>
-        </div>
-
-        <!-- Quando pagar -->
-        <div class="mb-2 hidden" id="quando-pagar">
-          <p class="rotulo" id="lbl-quando">Quando quer pagar?</p>
-          <div class="grid grid-cols-2 gap-2" role="group" aria-labelledby="lbl-quando">
-            <button type="button" class="ck-when active flex flex-col items-center" aria-pressed="true" data-acao="selecionar-quando" data-valor="agora">
-              <span class="block text-lg mb-1" aria-hidden="true">⚡</span>
-              <span class="block text-xs font-bold text-gray-800">Agora online</span>
-              <span class="block text-xs text-gray-600">Confirmação mais rápida</span>
-            </button>
-            <button type="button" class="ck-when flex flex-col items-center" aria-pressed="false" data-acao="selecionar-quando" data-valor="depois">
-              <span class="block text-lg mb-1" aria-hidden="true">🤝</span>
-              <span class="block text-xs font-medium text-gray-700" id="quando-lbl">Na entrega</span>
-              <span class="block text-xs text-gray-600">Combina na hora</span>
-            </button>
-          </div>
-        </div>
-        <p class="md:hidden text-xs text-gray-600 text-center mt-3 mb-4" id="info-btn">Você paga em dinheiro na hora da entrega</p>
-
-        <!-- Botão visível só no desktop -->
-        <div class="hidden md:block">
-          <button type="button" id="btn-confirmar" data-acao="confirmar-pedido"
-            class="btn btn-primario w-full">
-            Confirmar pedido →
-          </button>
-          <p class="text-xs text-gray-600 text-center mt-2" id="info-btn-desktop">Você paga em dinheiro na hora da entrega</p>
-        </div>
-
-      </form>
-    </div>
-
-    <!-- Resumo do pedido -->
-    <div>
-      <div class="cartao p-6 mb-4">
-        <h2 class="text-sm font-extrabold text-marinho mb-4">Resumo do pedido</h2>
-        {% for item in carrinho %}
-        <div class="flex justify-between items-center gap-3 py-2 border-b border-borda last:border-0">
-          <div>
-            <p class="text-sm text-gray-800">{{ item.produto.nome }}</p>
-            <p class="text-xs text-gray-600">{{ item.quantidade }}x · <span class="whitespace-nowrap">R$ {{ item.preco|floatformat:2 }}</span></p>
-          </div>
-          <p class="text-sm font-bold text-marinho whitespace-nowrap">R$ {{ item.subtotal|floatformat:2 }}</p>
-        </div>
-        {% endfor %}
-        <div class="flex justify-between items-center pt-3 mt-2">
-          <span class="text-sm font-bold text-gray-800">Total</span>
-          <span class="text-lg font-extrabold text-marinho whitespace-nowrap">R$ {{ total|floatformat:2 }}</span>
-        </div>
-
-        <!-- Botão visível só no mobile -->
-        <div class="md:hidden mt-4">
-          <button type="button" id="btn-confirmar-mobile" data-acao="confirmar-pedido"
-            class="btn btn-primario w-full">
-            Confirmar pedido →
-          </button>
+      {% if erros %}
+      <div id="resumo-erros" role="alert" tabindex="-1" class="alerta alerta-erro mt-4">
+        <i class="ti ti-alert-triangle" aria-hidden="true"></i>
+        <div>
+          <p>Confira estes pontos antes de continuar:</p>
+          <ul class="mt-1 list-disc pl-5">
+            {% for campo, mensagem in erros.items %}
+            <li><a href="#campo-{{ campo }}" class="underline" data-acao="ir-ao-campo" data-valor="{{ campo }}">{{ mensagem }}</a></li>
+            {% endfor %}
+          </ul>
         </div>
       </div>
-      <a href="/carrinho" class="block text-center text-sm font-bold text-primary hover:underline">
-        ← Voltar ao carrinho
-      </a>
-    </div>
+      {% endif %}
 
+      <!-- Etapa 1: entrega -->
+      <section class="etapa" data-etapa="1" aria-labelledby="titulo-1">
+        <h2 id="titulo-1" tabindex="-1" class="titulo-etapa"><span class="sr-only">Etapa 1 de 3: </span>Como quer receber?</h2>
+
+        <div role="radiogroup" aria-labelledby="titulo-1" aria-describedby="erro-recebimento" class="grid gap-2 sm:grid-cols-2">
+          <label class="opcao" for="campo-recebimento">
+            <i class="ti ti-truck-delivery" aria-hidden="true"></i>
+            <span class="flex-1">Entrega em casa <span class="opcao-detalhe">Em {{ LOJA.cidade }}</span></span>
+            <span class="rounded-full bg-green-100 px-2 py-0.5 text-xs text-green-900">Grátis</span>
+            <input type="radio" name="recebimento" value="entrega" id="campo-recebimento" {% if valores.recebimento == 'entrega' %}checked{% endif %}>
+          </label>
+          <label class="opcao" for="campo-recebimento-retirada">
+            <i class="ti ti-building-store" aria-hidden="true"></i>
+            <span class="flex-1">Retirar na loja <span class="opcao-detalhe">Você busca quando quiser</span></span>
+            <input type="radio" name="recebimento" value="retirada" id="campo-recebimento-retirada" {% if valores.recebimento == 'retirada' %}checked{% endif %}>
+          </label>
+        </div>
+        <p id="erro-recebimento" class="texto-erro {% if not erros.recebimento %}hidden{% endif %}">{{ erros.recebimento }}</p>
+
+        <div id="box-entrega" class="mt-4">
+          {% if endereco_salvo %}
+          <div id="endereco-salvo" class="{% if not valores.usar_endereco_salvo %}hidden{% endif %}">
+            <p class="rotulo">Entregar em</p>
+            <div class="flex items-start gap-2.5 rounded-2xl border-2 border-primary bg-[#f4f7ff] px-3 py-2">
+              <i class="ti ti-map-pin mt-2.5 text-xl text-primary" aria-hidden="true"></i>
+              <p id="texto-endereco-salvo" class="min-w-0 flex-1 break-words py-2.5 text-sm font-bold text-marinho">{{ endereco_salvo }}</p>
+              <a href="{% url 'pedidos:checkout' %}?trocar=1" class="link-acao shrink-0" data-acao="trocar-endereco">Trocar<span class="sr-only"> endereço</span></a>
+            </div>
+            <input type="hidden" name="usar_endereco_salvo" id="usar-endereco-salvo" value="1" {% if not valores.usar_endereco_salvo %}disabled{% endif %}>
+            {% include 'pedidos/partials/checkout_aviso_cidade.html' with id='aviso-cidade-salvo' mostrar=endereco_salvo_fora LOJA=LOJA only %}
+          </div>
+          {% endif %}
+
+          <div id="endereco-novo" class="{% if valores.usar_endereco_salvo %}hidden{% endif %}">
+            <h3 class="mb-2 text-base font-extrabold text-marinho">Endereço de entrega</h3>
+            {% include 'pedidos/partials/checkout_campo.html' with nome='rua' rotulo='Rua' valor=valores.rua erro=erros.rua limite=120 exemplo='Ex.: Rua das Flores' auto='address-line1' obrigatorio=True only %}
+            <div class="grid grid-cols-2 gap-2">
+              {% include 'pedidos/partials/checkout_campo.html' with nome='numero' rotulo='Número' valor=valores.numero erro=erros.numero limite=10 exemplo='120 ou s/n' obrigatorio=True only %}
+              {% include 'pedidos/partials/checkout_campo.html' with nome='bairro' rotulo='Bairro' valor=valores.bairro erro=erros.bairro limite=80 exemplo='Centro' auto='address-level3' obrigatorio=True only %}
+            </div>
+            {% include 'pedidos/partials/checkout_campo.html' with nome='referencia' rotulo='Ponto de referência (opcional)' valor=valores.referencia erro=erros.referencia limite=120 exemplo='Perto da praça' only %}
+            {% include 'pedidos/partials/checkout_campo.html' with nome='cidade' rotulo='Cidade' valor=valores.cidade erro=erros.cidade limite=60 auto='address-level2' obrigatorio=True only %}
+            {% include 'pedidos/partials/checkout_aviso_cidade.html' with id='aviso-cidade' mostrar=cidade_fora LOJA=LOJA only %}
+            <label class="mt-1 flex min-h-[44px] cursor-pointer items-center gap-2 text-sm font-bold text-marinho" for="campo-salvar_endereco">
+              <input type="checkbox" name="salvar_endereco" value="1" id="campo-salvar_endereco" class="h-5 w-5 accent-primary" {% if valores.salvar_endereco %}checked{% endif %}>
+              Salvar este endereço na minha conta
+            </label>
+            {% if endereco_salvo %}
+            <button type="button" class="js-so link-acao hidden" data-acao="usar-endereco-salvo"><i class="ti ti-arrow-left" aria-hidden="true"></i> Usar o endereço salvo</button>
+            {% endif %}
+          </div>
+        </div>
+
+        <div id="box-retirada" class="cartao mt-4 p-4 text-sm text-gray-600">
+          <p class="font-extrabold text-marinho">Para retirar na loja</p>
+          <p id="endereco-loja">{{ LOJA.endereco_retirada }}</p>
+          <a href="https://www.google.com/maps/dir//-6.066532,-49.866094" target="_blank" rel="noopener" class="link-acao">Como chegar<span class="sr-only"> (abre o Google Maps)</span></a>
+        </div>
+
+        <div class="mt-4 grid gap-x-2 sm:grid-cols-2">
+          {% include 'pedidos/partials/checkout_campo.html' with nome='telefone' rotulo='Seu WhatsApp' valor=valores.telefone erro=erros.telefone limite=20 exemplo='(94) 9 0000-0000' tipo='tel' teclado='tel' auto='tel' obrigatorio=True only %}
+          {% include 'pedidos/partials/checkout_campo.html' with nome='nome' rotulo='Seu nome' valor=valores.nome erro=erros.nome limite=200 exemplo='Nome completo' auto='name' obrigatorio=True only %}
+        </div>
+      </section>
+
+      <!-- Etapa 2: pagamento -->
+      <section class="etapa" data-etapa="2" aria-labelledby="titulo-2">
+        <h2 id="titulo-2" tabindex="-1" class="titulo-etapa"><span class="sr-only">Etapa 2 de 3: </span>Como quer pagar?</h2>
+        <div role="radiogroup" aria-labelledby="titulo-2" aria-describedby="erro-pagamento" class="grid gap-2 sm:grid-cols-2">
+          {% for opcao in opcoes_pagamento %}
+          <label class="opcao" for="campo-pagamento{% if not forloop.first %}-{{ opcao.valor }}{% endif %}">
+            <i class="ti ti-{{ opcao.icone }}" aria-hidden="true"></i>
+            <span class="flex-1"><span class="js-rotulo-pagamento" data-entrega="{{ opcao.rotulo_entrega }}" data-retirada="{{ opcao.rotulo_retirada }}">{{ opcao.rotulo }}</span> <span class="opcao-detalhe">{{ opcao.detalhe }}</span></span>
+            <input type="radio" name="pagamento" value="{{ opcao.valor }}" id="campo-pagamento{% if not forloop.first %}-{{ opcao.valor }}{% endif %}" data-revisao="{{ opcao.revisao }}" {% if valores.pagamento == opcao.valor %}checked{% endif %}>
+          </label>
+          {% endfor %}
+        </div>
+        <p id="erro-pagamento" class="texto-erro {% if not erros.pagamento %}hidden{% endif %}">{{ erros.pagamento }}</p>
+      </section>
+
+      <!-- Etapa 3: revisar -->
+      <section class="etapa" data-etapa="3" aria-labelledby="titulo-3">
+        <h2 id="titulo-3" tabindex="-1" class="titulo-etapa"><span class="sr-only">Etapa 3 de 3: </span>Confira seu pedido</h2>
+
+        <div class="js-so cartao mb-3 hidden px-4 py-2 text-sm text-gray-600">
+          <div class="flex items-center justify-between">
+            <h3 id="revisao-recebimento" class="font-extrabold text-marinho">Entrega</h3>
+            <button type="button" class="link-acao" data-acao="ir-etapa" data-valor="1">Alterar<span class="sr-only"> entrega</span></button>
+          </div>
+          <p id="revisao-endereco" class="break-words"></p>
+          <p class="mb-2 break-words">WhatsApp <span id="revisao-telefone"></span> · <span id="revisao-nome"></span></p>
+          {% include 'pedidos/partials/checkout_aviso_cidade.html' with id='aviso-cidade-revisao' mostrar=False LOJA=LOJA only %}
+        </div>
+
+        <div class="js-so cartao mb-3 hidden px-4 py-2 text-sm text-gray-600">
+          <div class="flex items-center justify-between">
+            <h3 id="revisao-pagamento" class="font-extrabold text-marinho">Pagamento</h3>
+            <button type="button" class="link-acao" data-acao="ir-etapa" data-valor="2">Alterar<span class="sr-only"> pagamento</span></button>
+          </div>
+          <p id="revisao-pagamento-texto" class="mb-2"></p>
+        </div>
+
+        <div class="cartao mb-3 px-4 pb-3 pt-2 text-sm text-gray-600 lg:hidden">
+          <div class="flex items-center justify-between">
+            <h3 class="font-extrabold text-marinho">{{ quantidade_total }} {{ quantidade_total|pluralize:"item,itens" }}</h3>
+            <a href="{% url 'pedidos:carrinho' %}" class="link-acao">Alterar<span class="sr-only"> itens no carrinho</span></a>
+          </div>
+          {% for item in carrinho %}
+          <p>{{ item.quantidade }}× {{ item.produto.nome }}</p>
+          {% endfor %}
+          {% include 'pedidos/partials/checkout_totais.html' %}
+        </div>
+
+        <div id="box-troco">
+          {% include 'pedidos/partials/checkout_campo.html' with nome='troco_para' rotulo='Troco para quanto? (opcional, só em dinheiro)' valor=valores.troco_para erro=erros.troco_para limite=20 exemplo='Ex.: 200,00' teclado='decimal' only %}
+        </div>
+
+        <label for="campo-observacao" class="rotulo">Observação (opcional)</label>
+        <textarea name="observacao" id="campo-observacao" rows="2" maxlength="300" class="campo {% if erros.observacao %}campo-erro{% endif %}"
+          placeholder="Ex.: entregar depois das 14h" {% if erros.observacao %}aria-invalid="true"{% endif %} aria-describedby="erro-observacao">{{ valores.observacao }}</textarea>
+        <p id="erro-observacao" class="texto-erro {% if not erros.observacao %}hidden{% endif %}">{{ erros.observacao }}</p>
+      </section>
+
+      <!-- No celular fica fixa embaixo; no computador, no fim da etapa. -->
+      <div class="barra-acao md:mt-5 md:flex md:items-center md:justify-between md:gap-4">
+        <div class="mb-1 flex min-h-[32px] items-center justify-between font-extrabold text-marinho md:mb-0 md:gap-6">
+          <button type="button" id="btn-voltar" class="link-acao hidden !min-h-[32px]" data-acao="voltar-etapa"><i class="ti ti-arrow-left" aria-hidden="true"></i> Voltar</button>
+          <span id="rotulo-total" class="lg:hidden">Total</span>
+          <span class="whitespace-nowrap lg:hidden">R$ {{ total|floatformat:2 }}</span>
+        </div>
+        <button type="button" id="btn-continuar" class="btn btn-primario hidden w-full md:w-auto md:px-9" data-acao="continuar">Continuar <i class="ti ti-arrow-right" aria-hidden="true"></i></button>
+        <button type="submit" id="btn-fazer-pedido" class="btn btn-primario w-full md:w-auto md:px-9"><i class="ti ti-check" aria-hidden="true"></i> Fazer pedido · R$ {{ total|floatformat:2 }}</button>
+      </div>
+    </form>
+
+    <aside class="cartao sticky top-3 mt-4 hidden p-5 lg:block" aria-labelledby="titulo-resumo">
+      <h2 id="titulo-resumo" class="font-extrabold text-marinho">Resumo</h2>
+      {% for item in carrinho %}
+      <div class="flex items-center justify-between gap-3 border-b border-borda py-2.5 text-sm font-bold text-marinho">
+        <div class="min-w-0">
+          <p class="break-words">{{ item.produto.nome }}</p>
+          <p class="text-xs text-gray-600">{{ item.quantidade }} × R$ {{ item.preco|floatformat:2 }}</p>
+        </div>
+        <span class="whitespace-nowrap">R$ {{ item.subtotal|floatformat:2 }}</span>
+      </div>
+      {% endfor %}
+      {% include 'pedidos/partials/checkout_totais.html' %}
+      <p class="mt-2"><a href="{% url 'pedidos:carrinho' %}" class="link-acao"><i class="ti ti-arrow-left" aria-hidden="true"></i> Voltar ao carrinho</a></p>
+    </aside>
   </div>
-
 </div>
-
 {% endblock %}
 
 {% block extra_js %}

@@ -8,13 +8,18 @@ from django.views.decorators.http import require_POST
 from apps.produtos.models import Produto
 from .carrinho import Carrinho
 from .estoque import EstoqueInsuficiente, reservar
-from .models import Pedido, ItemPedido
+from .endereco import fora_da_cidade, montar_endereco
+from .models import Pedido, ItemPedido, rotulo_pagamento
+from .pix import codigo_do_pedido, pix_configurado, qr_svg
+from .whatsapp import link_whatsapp, mensagem_whatsapp
 from django.conf import settings
+from django.utils.html import escape
 from apps.clientes.models import Cliente
 from django.http import JsonResponse
 import urllib.request
 import urllib.parse
 import json
+import re
 import threading
 import resend
 
@@ -117,18 +122,24 @@ def carrinho_atualizar(request, produto_id):
 def enviar_email_pedido(pedido):
     itens_texto = ''
     for item in pedido.itens.all():
-        itens_texto += f'<li>{item.produto.nome} x{item.quantidade} — R$ {item.subtotal():.2f}</li>'
+        itens_texto += f'<li>{escape(item.produto.nome)} x{item.quantidade} — R$ {item.subtotal():.2f}</li>'
 
     recebimento = pedido.get_forma_recebimento_display()
-    pagamento = pedido.get_forma_pagamento_display()
+    # Tudo que o cliente digitou passa por escape(): texto com < > não vira HTML no e-mail da loja.
+    extras = ''
+    if pedido.troco_para is not None:
+        extras += f'<p><strong>Troco para:</strong> R$ {pedido.troco_para:.2f}</p>'
+    if pedido.observacao:
+        extras += f'<p><strong>Observação:</strong> {escape(pedido.observacao)}</p>'
 
     html = f'''
     <h2>🛒 Novo pedido #{pedido.id} — Aquawoman</h2>
-    <p><strong>Cliente:</strong> {pedido.nome}</p>
-    <p><strong>Telefone:</strong> {pedido.telefone}</p>
+    <p><strong>Cliente:</strong> {escape(pedido.nome)}</p>
+    <p><strong>Telefone:</strong> {escape(pedido.telefone)}</p>
     <p><strong>Recebimento:</strong> {recebimento}</p>
-    <p><strong>Endereço:</strong> {pedido.endereco}</p>
-    <p><strong>Pagamento:</strong> {pagamento}</p>
+    <p><strong>Endereço:</strong> {escape(pedido.endereco)}</p>
+    <p><strong>Pagamento:</strong> {pedido.rotulo_pagamento}</p>
+    {extras}
     <h3>Produtos:</h3>
     <ul>{itens_texto}</ul>
     <p><strong>Total: R$ {pedido.total:.2f}</strong></p>
@@ -155,70 +166,163 @@ def enviar_email_pedido(pedido):
     thread.daemon = True
     thread.start()
 
-LOJA_LAT = '-6.066532'
-LOJA_LNG = '-49.866094'
-FORMAS_NA_ENTREGA = {'dinheiro', 'pix', 'cartao'}
-FORMAS_ONLINE = {'pix': 'pix_online', 'cartao': 'cartao_online'}
+OPCOES_PAGAMENTO = [
+    # (valor, ícone, detalhe na etapa 2, texto na revisão)
+    ('pix_agora', 'qrcode', 'Você recebe o código depois de finalizar', 'O código Pix aparece na próxima tela.'),
+    ('dinheiro', 'cash', 'Precisa de troco? Diga na próxima tela', 'Você paga em dinheiro ao receber.'),
+    ('cartao', 'credit-card', 'Débito ou crédito na maquininha', 'Você paga na maquininha ao receber.'),
+    ('pix', 'qrcode', 'Paga quando receber', 'Você faz o Pix ao receber.'),
+]
+OBSERVACAO_MAXIMA = 300
+LIMITES_ENDERECO = {'rua': 120, 'numero': 10, 'bairro': 80, 'referencia': 120, 'cidade': 60}
+ETAPA_DO_CAMPO = {'pagamento': 2, 'troco_para': 3, 'observacao': 3}  # os demais são da etapa 1
 
 
-def _validar_checkout(post):
-    """Confere no servidor tudo o que veio do formulário. Devolve (dados, erros)."""
-    erros = []
-    nome = post.get('nome', '').strip()
-    telefone = post.get('telefone', '').strip()
-    endereco = post.get('endereco', '').strip()
-    tipo_entrega = post.get('tipo_entrega', '')
-    pagamento = post.get('pagamento', '')
-    forma_tipo = post.get('forma_pagamento_tipo', '')
+def _formas_aceitas():
+    """Formas que o checkout oferece e aceita agora ("Pix agora" só com a chave configurada)."""
+    return [o[0] for o in OPCOES_PAGAMENTO if o[0] != 'pix_agora' or pix_configurado()]
+
+
+def _linha(post, campo):
+    """Texto de uma linha: sem caractere nulo (o PostgreSQL recusa) e sem espaços sobrando."""
+    return ' '.join(post.get(campo, '').replace('\x00', '').split())
+
+
+def _ler_dinheiro(texto):
+    """Lê "200", "200,00", "200.00", "R$ 200" ou "1.200,50". None se não for um valor."""
+    texto = re.sub(r'^R\$\s*', '', texto.strip(), flags=re.IGNORECASE)
+    if re.fullmatch(r'[0-9]{1,3}(\.[0-9]{3})+(,[0-9]{1,2})?', texto):
+        texto = texto.replace('.', '')
+    elif not re.fullmatch(r'[0-9]{1,8}([.,][0-9]{1,2})?', texto):
+        return None
+    valor = Decimal(texto.replace(',', '.'))
+    return valor if valor < Decimal('100000000') else None  # cabe na coluna (10 dígitos, 2 casas)
+
+
+def _telefone_valido(telefone):
+    digitos = re.sub(r'[^0-9]', '', telefone)
+    return len(digitos) in (10, 11) or (len(digitos) in (12, 13) and digitos.startswith('55'))
+
+
+def _valores_iniciais(cliente):
+    return {
+        'nome': cliente.nome,
+        'telefone': cliente.telefone,
+        'recebimento': 'entrega',
+        'usar_endereco_salvo': bool(cliente.endereco.strip()),
+        'rua': '', 'numero': '', 'bairro': '', 'referencia': '',
+        'cidade': settings.LOJA['cidade'],
+        'salvar_endereco': True,
+        'pagamento': _formas_aceitas()[0],
+        'troco_para': '',
+        'observacao': '',
+    }
+
+
+def _validar_checkout(post, cliente, total):
+    """Confere no servidor tudo o que veio do formulário.
+
+    Devolve (valores, dados, guardar_endereco, erros): `valores` volta para a tela como foi digitado,
+    `dados` são os campos do Pedido e `erros` é {campo: mensagem}, na ordem da tela."""
+    erros = {}
+    valores = {campo: _linha(post, campo) for campo in ('nome', 'recebimento', *LIMITES_ENDERECO, 'pagamento')}
+    valores['telefone'] = post.get('telefone', '').replace('\x00', '').strip()
+    valores['troco_para'] = post.get('troco_para', '').replace('\x00', '').strip()
+    # O navegador envia cada quebra de linha como dois caracteres; o limite conta como a pessoa vê.
+    valores['observacao'] = post.get('observacao', '').replace('\x00', '').replace('\r\n', '\n').strip()
+    valores['salvar_endereco'] = 'salvar_endereco' in post
+    salvo = cliente.endereco.strip()
+    valores['usar_endereco_salvo'] = post.get('usar_endereco_salvo') == '1' and bool(salvo)
+
+    endereco = ''
+    endereco_novo = False
+    if valores['recebimento'] == 'retirada':
+        endereco = 'Retirada na loja'
+    elif valores['recebimento'] != 'entrega':
+        erros['recebimento'] = 'Escolha entre entrega em casa e retirada na loja.'
+    elif valores['usar_endereco_salvo']:
+        endereco = salvo  # relido da conta: texto de endereço que venha no POST é ignorado
+    else:
+        faltando = {
+            'rua': 'Informe a rua.',
+            'numero': 'Informe o número (ou "s/n").',
+            'bairro': 'Informe o bairro.',
+            'cidade': 'Informe a cidade.',
+        }
+        for campo, limite in LIMITES_ENDERECO.items():
+            # Só pontuação também conta como vazio.
+            if campo in faltando and not re.search(r'\w', valores[campo]):
+                erros[campo] = faltando[campo]
+            elif len(valores[campo]) > limite:
+                erros[campo] = f'Use no máximo {limite} caracteres.'
+        endereco_novo = True
+        endereco = montar_endereco(
+            valores['rua'], valores['numero'], valores['bairro'], valores['cidade'], valores['referencia']
+        )
 
     max_nome = Pedido._meta.get_field('nome').max_length
     max_telefone = Pedido._meta.get_field('telefone').max_length
-    if not nome:
-        erros.append('Informe seu nome.')
-    elif len(nome) > max_nome:
-        erros.append(f'O nome pode ter no máximo {max_nome} caracteres.')
-    if not telefone:
-        erros.append('Informe seu telefone.')
-    elif len(telefone) > max_telefone:
-        erros.append(f'O telefone pode ter no máximo {max_telefone} caracteres.')
+    if not valores['nome']:
+        erros['nome'] = 'Informe seu nome.'
+    elif len(valores['nome']) > max_nome:
+        erros['nome'] = f'O nome pode ter no máximo {max_nome} caracteres.'
+    if not valores['telefone']:
+        erros['telefone'] = 'Informe seu WhatsApp.'
+    elif not _telefone_valido(valores['telefone']) or len(valores['telefone']) > max_telefone:
+        erros['telefone'] = 'Confira o WhatsApp: use o DDD e o número, como (94) 9 0000-0000.'
 
-    if tipo_entrega == 'entrega':
-        if not endereco:
-            erros.append('Por favor, informe o endereço de entrega.')
-    elif tipo_entrega == 'retirada':
-        endereco = 'Retirada na loja'
-    else:
-        erros.append('Escolha entre entrega em casa e retirada na loja.')
+    if valores['pagamento'] not in _formas_aceitas():
+        erros['pagamento'] = 'Escolha uma forma de pagamento válida.'
 
-    forma_pagamento = None
-    if pagamento == 'online':
-        forma_pagamento = FORMAS_ONLINE.get(forma_tipo)
-    elif pagamento == 'entrega':
-        forma_pagamento = forma_tipo if forma_tipo in FORMAS_NA_ENTREGA else None
-    if forma_pagamento is None:
-        erros.append('Escolha uma forma de pagamento válida.')
+    troco = None
+    if valores['pagamento'] == 'dinheiro' and valores['troco_para']:
+        troco = _ler_dinheiro(valores['troco_para'])
+        if troco is None:
+            erros['troco_para'] = 'Confira o valor do troco. Exemplo: 200,00.'
+        elif troco < total:
+            erros['troco_para'] = 'O troco precisa ser para um valor igual ou maior que o total do pedido.'
+    if len(valores['observacao']) > OBSERVACAO_MAXIMA:
+        erros['observacao'] = f'A observação pode ter no máximo {OBSERVACAO_MAXIMA} caracteres.'
 
     dados = {
-        'nome': nome,
-        'telefone': telefone,
+        'nome': valores['nome'],
+        'telefone': valores['telefone'],
         'endereco': endereco,
-        'forma_recebimento': tipo_entrega,
-        'forma_pagamento': forma_pagamento,
-        'online': pagamento == 'online',
+        'forma_recebimento': valores['recebimento'],
+        'forma_pagamento': valores['pagamento'],
+        'troco_para': troco,
+        'observacao': valores['observacao'],
     }
-    return dados, erros
+    guardar_endereco = endereco_novo and valores['salvar_endereco']
+    return valores, dados, guardar_endereco, erros
 
 
-def _render_checkout(request, carrinho, cliente):
+def _render_checkout(request, carrinho, cliente, valores, erros=None):
     _avisar_ajustes(request, carrinho)
-    context = {
+    erros = erros or {}
+    formas = _formas_aceitas()
+    endereco_salvo = cliente.endereco.strip()
+    cidade_digitada = montar_endereco('Rua', '1', 'Bairro', valores['cidade'])
+    return render(request, 'pedidos/checkout.html', {
         'carrinho': carrinho,
         'total': carrinho.total(),
-        'cliente': cliente,
-        'cliente_lat': str(cliente.latitude) if cliente.latitude is not None else LOJA_LAT,
-        'cliente_lng': str(cliente.longitude) if cliente.longitude is not None else LOJA_LNG,
-    }
-    return render(request, 'pedidos/checkout.html', context)
+        'quantidade_total': len(carrinho),
+        'valores': valores,
+        'erros': erros,
+        'etapa_inicial': min((ETAPA_DO_CAMPO.get(campo, 1) for campo in erros), default=1),
+        'endereco_salvo': endereco_salvo,
+        'endereco_salvo_fora': fora_da_cidade(endereco_salvo),
+        'cidade_fora': fora_da_cidade(cidade_digitada),
+        'opcoes_pagamento': [
+            {
+                'valor': valor, 'icone': icone, 'detalhe': detalhe, 'revisao': revisao,
+                'rotulo': rotulo_pagamento(valor, valores['recebimento']),
+                'rotulo_entrega': rotulo_pagamento(valor, 'entrega'),
+                'rotulo_retirada': rotulo_pagamento(valor, 'retirada'),
+            }
+            for valor, icone, detalhe, revisao in OPCOES_PAGAMENTO if valor in formas
+        ],
+    })
 
 
 @login_cliente_required
@@ -231,36 +335,37 @@ def checkout(request):
 
     cliente = Cliente.objects.get(id=request.session['cliente_id'])
 
+    # Lê preço, situação e estoque atuais (no POST, é o que vale para gravar).
+    itens = carrinho.itens(recarregar=True)
+    if not itens:
+        _avisar_ajustes(request, carrinho)
+        messages.error(request, 'Nenhum item do seu carrinho está disponível agora.')
+        return redirect('pedidos:carrinho')
+
     if request.method != 'POST':
         # Entrar no checkout não grava nada no cliente (a localização salva continua).
-        return _render_checkout(request, carrinho, cliente)
+        valores = _valores_iniciais(cliente)
+        if 'trocar' in request.GET:  # "Trocar" endereço sem JavaScript
+            valores['usar_endereco_salvo'] = False
+        return _render_checkout(request, carrinho, cliente, valores)
 
-    dados, erros = _validar_checkout(request.POST)
+    total = sum((item['subtotal'] for item in itens), Decimal('0'))
+    valores, dados, guardar_endereco, erros = _validar_checkout(request.POST, cliente, total)
     if erros:
-        for erro in erros:
-            messages.error(request, erro)
-        return _render_checkout(request, carrinho, cliente)
+        return _render_checkout(request, carrinho, cliente, valores, erros)
 
-    # Relê preço, situação e estoque logo antes de gravar.
-    itens = carrinho.itens(recarregar=True)
-    if carrinho.removidos or carrinho.ajustados or not itens:
+    if carrinho.removidos or carrinho.ajustados:
         _avisar_ajustes(request, carrinho)
         messages.error(request, 'Seu carrinho mudou. Confira os itens antes de finalizar.')
         return redirect('pedidos:carrinho')
 
     retirada = dados['forma_recebimento'] == 'retirada'
-    total = sum((item['subtotal'] for item in itens), Decimal('0'))
-
     try:
         with transaction.atomic():
             pedido = Pedido.objects.create(
-                nome=dados['nome'],
-                telefone=dados['telefone'],
-                endereco=dados['endereco'],
-                forma_recebimento=dados['forma_recebimento'],
-                forma_pagamento=dados['forma_pagamento'],
+                **dados,
                 total=total,
-                cliente_id=request.session.get('cliente_id'),
+                cliente_id=cliente.id,
                 latitude=None if retirada else cliente.latitude,
                 longitude=None if retirada else cliente.longitude,
             )
@@ -273,24 +378,35 @@ def checkout(request):
                 )
             # Trava os produtos e baixa o estoque; se faltar, nada do pedido é gravado.
             reservar(pedido)
-            if not dados['online']:
-                transaction.on_commit(lambda: enviar_email_pedido(pedido))
+            if guardar_endereco:
+                Cliente.objects.filter(id=cliente.id).update(endereco=dados['endereco'])
+            transaction.on_commit(lambda: enviar_email_pedido(pedido))
     except EstoqueInsuficiente as erro:
         messages.error(request, str(erro))
         return redirect('pedidos:carrinho')
 
     # Só chega aqui se o pedido e todos os itens foram gravados.
     carrinho.limpar()
-
-    if dados['online']:
-        return redirect(f'/pagamento/criar/{pedido.id}/')
-
-    messages.success(request, f'Pedido #{pedido.id} realizado com sucesso!')
     return redirect('pedidos:confirmacao', pedido_id=pedido.id)
 
+
+@login_cliente_required
 def confirmacao(request, pedido_id):
-    pedido = get_object_or_404(Pedido, id=pedido_id)
-    return render(request, 'pedidos/confirmacao.html', {'pedido': pedido})
+    # Só o dono vê. Pedido de outra pessoa dá o mesmo 404 de um número que não existe.
+    pedido = get_object_or_404(Pedido, id=pedido_id, cliente_id=request.session['cliente_id'])
+    aguardando = pedido.status == 'pendente'
+    pix = pedido.forma_pagamento == 'pix_agora' and aguardando  # pago ou cancelado: não mostra mais o código
+    codigo = codigo_do_pedido(pedido) if pix and pix_configurado() and pedido.total > 0 else ''
+    return render(request, 'pedidos/confirmacao.html', {
+        'pedido': pedido,
+        'itens': pedido.itens.select_related('produto'),
+        'aguardando': aguardando,
+        'mostrar_pix': pix,
+        'codigo_pix': codigo,
+        'qr_pix': qr_svg(codigo) if codigo else '',
+        'fora_da_cidade': pedido.forma_recebimento == 'entrega' and fora_da_cidade(pedido.endereco),
+        'link_pedido': link_whatsapp(mensagem_whatsapp(pedido)),
+    })
 
 def get_progress_steps(status, forma_recebimento='entrega'):
     ordem = ['pendente', 'confirmado', 'em_entrega', 'entregue']
@@ -302,14 +418,14 @@ def get_progress_steps(status, forma_recebimento='entrega'):
     }
     if forma_recebimento == 'retirada':
         labels = {
-            'pendente': 'Pendente',
+            'pendente': 'Aguardando',
             'confirmado': 'Confirmado',
             'em_entrega': 'Pronto para retirar',
             'entregue': 'Retirado',
         }
     else:
         labels = {
-            'pendente': 'Pendente',
+            'pendente': 'Aguardando',
             'confirmado': 'Confirmado',
             'em_entrega': 'Em entrega',
             'entregue': 'Entregue',

@@ -3,7 +3,7 @@ from apps.produtos.models import Produto
 
 class Pedido(models.Model):
     STATUS_CHOICES = [
-        ('pendente', 'Pendente'),
+        ('pendente', 'Aguardando confirmação'),
         ('confirmado', 'Confirmado'),
         ('em_entrega', 'Em Entrega'),
         ('entregue', 'Entregue'),
@@ -16,11 +16,13 @@ class Pedido(models.Model):
     ]
 
     PAGAMENTO_CHOICES = [
-        ('dinheiro', 'Dinheiro'),
-        ('pix', 'Pix'),
-        ('cartao', 'Cartão'),
-        ('pix_online', 'Pix online'),
-        ('cartao_online', 'Cartão online'),
+        ('pix_agora', 'Pix agora'),
+        ('dinheiro', 'Dinheiro na entrega'),
+        ('cartao', 'Cartão na entrega'),
+        ('pix', 'Pix na entrega'),
+        # Só em pedidos antigos (Mercado Pago, retirado no pedido R3a): o checkout nunca aceita.
+        ('pix_online', 'Pix online (antigo)'),
+        ('cartao_online', 'Cartão online (antigo)'),
     ]
 
     nome = models.CharField(max_length=200)
@@ -31,6 +33,8 @@ class Pedido(models.Model):
     estoque_reservado = models.BooleanField(default=False)
     forma_recebimento = models.CharField(max_length=20, choices=RECEBIMENTO_CHOICES, default='entrega')
     forma_pagamento = models.CharField(max_length=20, choices=PAGAMENTO_CHOICES, default='dinheiro')
+    troco_para = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
+    observacao = models.TextField(blank=True, default='')
     total = models.DecimalField(max_digits=10, decimal_places=2, default=0)
     latitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
     longitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
@@ -51,6 +55,18 @@ class Pedido(models.Model):
 
     def __str__(self):
         return f'Pedido #{self.id} — {self.nome}'
+
+    @property
+    def rotulo_pagamento(self):
+        """Forma de pagamento para mostrar na tela: na retirada, "na entrega" vira "na retirada"."""
+        return rotulo_pagamento(self.forma_pagamento, self.forma_recebimento)
+
+
+def rotulo_pagamento(forma_pagamento, forma_recebimento):
+    rotulo = dict(Pedido.PAGAMENTO_CHOICES).get(forma_pagamento, forma_pagamento)
+    if forma_recebimento == 'retirada':
+        rotulo = rotulo.replace('na entrega', 'na retirada')
+    return rotulo
 
 
 class ItemPedido(models.Model):
