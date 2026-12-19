@@ -66,10 +66,12 @@ def _comprar(client, *itens):
     return client.post("/checkout/", {
         "nome": "Pessoa 1",
         "telefone": "00000000000",
-        "endereco": "Rua Exemplo, 1",
-        "tipo_entrega": "entrega",
-        "pagamento": "entrega",
-        "forma_pagamento_tipo": "dinheiro",
+        "recebimento": "entrega",
+        "rua": "Rua Exemplo",
+        "numero": "1",
+        "bairro": "Centro",
+        "cidade": "Parauapebas",
+        "pagamento": "dinheiro",
     })
 
 

@@ -66,7 +66,32 @@
   .alerta > i { @apply mt-px text-lg; }
   .alerta-ok { background-color: #ecfdf3; border-color: #86d3a3; color: #14532d; }
   .alerta-erro { background-color: #fef2f2; border-color: #f1a3a3; color: #7f1d1d; }
+  .alerta-aviso { background-color: #fff4dc; border-color: #e8c77a; color: #7a4f00; }
   .alerta-info { background-color: #eef4ff; border-color: #a9c0ee; color: theme('colors.marinho'); }
+
+  /* Checkout em etapas (pedido R3a). */
+  .titulo-etapa { @apply mb-3 mt-4 text-[22px] font-extrabold leading-tight text-marinho outline-none; }
+  .link-acao { @apply inline-flex min-h-[44px] items-center gap-1.5 rounded text-sm font-extrabold text-primary underline-offset-4 hover:underline; }
+  /* Barra de progresso: feito = ciano, atual = azul royal. */
+  .passo { @apply flex-1 text-center text-xs font-extrabold text-gray-600; }
+  .passo::before { content: ''; @apply mb-1 block h-[5px] rounded-full bg-borda; }
+  .passo-feito { @apply text-marinho; }
+  .passo-feito::before { @apply bg-ciano; }
+  .passo[aria-current] { @apply text-primary; }
+  .passo[aria-current]::before { @apply bg-primary; }
+  /* Opção em cartão, com o rádio de verdade dentro: o cartão inteiro é clicável. */
+  .opcao { @apply flex cursor-pointer items-center gap-2.5 rounded-[18px] border-2 border-borda bg-white px-3 py-2.5 text-sm font-extrabold leading-tight text-marinho transition; }
+  .opcao > i { @apply text-2xl text-primary; }
+  .opcao-detalhe { @apply mt-0.5 block text-xs font-semibold text-gray-600; }
+  .opcao input { @apply h-5 w-5 shrink-0 cursor-pointer appearance-none rounded-full border-2 border-gray-500 bg-white; }
+  .opcao input:checked { @apply border-[6px] border-primary; }
+  .opcao:has(input:checked) { @apply border-primary; background-color: #f4f7ff; }
+  /* Ação principal: fixa embaixo no celular (respeita a área do iPhone), normal do tablet para cima. */
+  .barra-acao { @apply fixed inset-x-0 bottom-0 z-30 border-t border-borda bg-white px-4 pt-2 text-center shadow-[0_-6px_16px_rgba(11,42,111,.06)] md:static md:border-0 md:bg-transparent md:p-0 md:shadow-none; }
+  @media (max-width: 767px) {
+    .etapa :is(a, button, input, textarea) { scroll-margin-bottom: 130px; } /* a barra não cobre o campo com foco */
+    .barra-acao { padding-bottom: calc(0.75rem + env(safe-area-inset-bottom)); }
+  }
 }
 
 /* Estilos do site todo. Ficam depois das utilities para vencer as classes do HTML. */
@@ -76,9 +101,3 @@ select:focus-visible, textarea:focus-visible {
 }
 input::placeholder, textarea::placeholder { @apply text-gray-600; }
 
-/* O script do checkout troca as classes dos botões "Confirmar pedido"; o id mantém o visual dos componentes. */
-#btn-confirmar, #btn-confirmar-mobile { @apply btn btn-primario w-full; }
-
-/* Botões de escolha do checkout. */
-.ck-opt, .ck-pay, .ck-when { border: 2px solid theme('colors.campo'); background: #fff; border-radius: 16px; padding: 8px 4px; text-align: center; cursor: pointer; transition: all .15s; }
-.ck-opt.active, .ck-pay.active, .ck-when.active { border-color: theme('colors.primary'); background: theme('colors.gelo'); }

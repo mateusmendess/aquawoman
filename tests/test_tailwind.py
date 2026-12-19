@@ -36,7 +36,7 @@ def test_home_usa_o_css_compilado_e_nao_o_cdn(client):
         ".bg-primary{",
         ".bg-marinho{",
         ".ring-ciano{",
-        ".ck-opt.active",  # CSS próprio do checkout
+        ".opcao:has(input:checked)",  # CSS próprio do checkout
         r".text-\[\#1A3FAA\]{",  # classe do contador do carrinho, montada em Python
     ],
 )

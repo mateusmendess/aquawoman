@@ -1,261 +1,213 @@
-// JavaScript da página /checkout/: escolha de recebimento, pagamento e quando pagar,
-// mapa de entrega (Leaflet), mapa de retirada e envio do pedido.
-// O HTML marca os botões com data-acao="nome" (e data-valor="...") e um único ouvinte de
-// clique despacha para a função. O token CSRF vem de csrfToken() (main.js, meta do <head>).
+// JavaScript da página /checkout/: mostra uma etapa por vez (Entrega, Pagamento, Revisar).
+// Sem este arquivo as 3 seções aparecem juntas e o pedido funciona igual. A validação daqui só
+// adianta o aviso: o servidor confere tudo de novo (apps/pedidos/views.py).
 (function () {
   'use strict';
 
-  var mapaCheckout = null;
-  var markerCheckout = null;
-  var mapaRetirada = null;
+  var form = document.getElementById('form-checkout');
+  if (!form) return;
 
-  function atualizarBadgePin(temPin) {
-    document.getElementById('pin-badge').style.display = temPin ? 'inline-flex' : 'none';
+  var ULTIMA = 3;
+  var total = parseFloat(form.dataset.total);
+  var etapa = parseInt(form.dataset.etapa, 10) || 1;
+  var ETAPA_DO_CAMPO = { pagamento: 2, troco_para: 3, observacao: 3 }; // os demais são da etapa 1
+  var enviando = false;
+
+  function id(nome) { return document.getElementById(nome); }
+  function mostrar(elemento, sim) { if (elemento) elemento.classList.toggle('hidden', !sim); }
+  function campo(nome) { return id('campo-' + nome); }
+  function valor(nome) { return campo(nome).value.trim(); }
+  function marcado(nome) { return form.querySelector('input[name="' + nome + '"]:checked'); }
+  function recebe(tipo) { var r = marcado('recebimento'); return !!r && r.value === tipo; }
+  function usaSalvo() { var oculto = id('usar-endereco-salvo'); return !!oculto && !oculto.disabled; }
+
+  // ── Cidade diferente da loja: compara sem acento, maiúsculas nem espaços sobrando ──
+  function normalizar(texto) {
+    return texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim().replace(/\s+/g, ' ');
+  }
+  function cidadeDeFora() {
+    return valor('cidade') !== '' && normalizar(valor('cidade')) !== normalizar(form.dataset.cidade);
   }
 
-  function removerPin() {
-    if (markerCheckout) {
-      mapaCheckout.removeLayer(markerCheckout);
-      markerCheckout = null;
-    }
-    fetch('/salvar-localizacao/', {
-      method: 'POST',
-      headers: {'X-CSRFToken': csrfToken(), 'Content-Type': 'application/json'},
-      body: JSON.stringify({lat: null, lng: null})
-    });
-    atualizarBadgePin(false);
+  // ── Erros perto do campo ──
+  function marcarErro(nome, mensagem) {
+    var aviso = id('erro-' + nome);
+    aviso.textContent = mensagem;
+    mostrar(aviso, mensagem !== '');
+    var entrada = campo(nome);
+    if (entrada.type === 'radio') return;
+    entrada.classList.toggle('campo-erro', mensagem !== '');
+    if (mensagem) entrada.setAttribute('aria-invalid', 'true');
+    else entrada.removeAttribute('aria-invalid');
   }
 
-  function toggleMapa() {
-    var box = document.getElementById('mapa-box');
-    var btn = document.getElementById('btn-abrir-mapa');
-    var aberto = box.style.display === 'block';
-    if (aberto) {
-      box.style.display = 'none';
-      btn.innerHTML = '<i class="ti ti-map-pin text-primary" style="font-size:14px;" aria-hidden="true"></i> Selecionar no mapa';
-    } else {
-      box.style.display = 'block';
-      btn.innerHTML = '<i class="ti ti-map-pin text-primary" style="font-size:14px;" aria-hidden="true"></i> Fechar mapa';
-      setTimeout(function() {
-        iniciarMapaCheckout();
-        if (mapaCheckout) mapaCheckout.invalidateSize();
-      }, 150);
-    }
+  function lerDinheiro(texto) {
+    texto = texto.replace(/^R\$\s*/i, '');
+    if (/^\d{1,3}(\.\d{3})+(,\d{1,2})?$/.test(texto)) texto = texto.replace(/\./g, '');
+    else if (!/^\d{1,8}([.,]\d{1,2})?$/.test(texto)) return NaN;
+    return parseFloat(texto.replace(',', '.'));
   }
 
-  function iniciarMapaCheckout() {
-    if (mapaCheckout) return;
-    var mapaDiv = document.getElementById('mapa-checkout');
-    var mapaLat = parseFloat(mapaDiv.dataset.lat);
-    var mapaLng = parseFloat(mapaDiv.dataset.lng);
-    mapaCheckout = L.map('mapa-checkout').setView([mapaLat, mapaLng], 14);
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      attribution: '© OpenStreetMap'
-    }).addTo(mapaCheckout);
-
-    var lojaIcon = L.divIcon({
-      html: '<div style="background:#1A3FAA;color:white;border-radius:50%;width:28px;height:28px;display:flex;align-items:center;justify-content:center;font-size:14px;border:2px solid white;box-shadow:0 2px 6px rgba(0,0,0,0.3);">🏪</div>',
-      iconSize: [28, 28], iconAnchor: [14, 14], className: ''
-    });
-    L.marker([-6.066532, -49.866094], {icon: lojaIcon}).addTo(mapaCheckout).bindPopup('Aquawoman — Loja');
-
-    if (mapaDiv.dataset.temLocalizacao === '1') {
-      markerCheckout = L.marker([mapaLat, mapaLng]).addTo(mapaCheckout);
-      atualizarBadgePin(true);
-    } else {
-      atualizarBadgePin(false);
-    }
-
-    mapaCheckout.on('click', function(e) {
-      var latlng = e.latlng;
-      if (markerCheckout) { markerCheckout.setLatLng(latlng); }
-      else { markerCheckout = L.marker(latlng).addTo(mapaCheckout); }
-
-      fetch('https://nominatim.openstreetmap.org/reverse?format=json&lat=' + latlng.lat + '&lon=' + latlng.lng)
-        .then(function(r) { return r.json(); })
-        .then(function(data) {
-          document.getElementById('input-endereco').value = data.display_name || '';
-        });
-
-      fetch('/salvar-localizacao/', {
-        method: 'POST',
-        headers: {'X-CSRFToken': csrfToken(), 'Content-Type': 'application/json'},
-        body: JSON.stringify({lat: latlng.lat, lng: latlng.lng})
-      });
-
-      atualizarBadgePin(true);
-    });
-
-    document.getElementById('input-endereco').addEventListener('input', function() {
-      if (markerCheckout) {
-        mapaCheckout.removeLayer(markerCheckout);
-        markerCheckout = null;
-        fetch('/salvar-localizacao/', {
-          method: 'POST',
-          headers: {'X-CSRFToken': csrfToken(), 'Content-Type': 'application/json'},
-          body: JSON.stringify({lat: null, lng: null})
-        });
-        atualizarBadgePin(false);
+  // {campo: mensagem} com todos os campos da etapa; mensagem vazia = campo certo.
+  function errosDaEtapa(numero) {
+    var erros = {};
+    if (numero === 1) {
+      erros = { recebimento: '', rua: '', numero: '', bairro: '', cidade: '', telefone: '', nome: '' };
+      if (!marcado('recebimento')) erros.recebimento = 'Escolha entre entrega em casa e retirada na loja.';
+      if (recebe('entrega') && !usaSalvo()) {
+        if (!valor('rua')) erros.rua = 'Informe a rua.';
+        if (!valor('numero')) erros.numero = 'Informe o número (ou "s/n").';
+        if (!valor('bairro')) erros.bairro = 'Informe o bairro.';
+        if (!valor('cidade')) erros.cidade = 'Informe a cidade.';
       }
-    });
-
-    document.getElementById('input-endereco').addEventListener('keydown', function(e) {
-      if (e.key === 'Enter') {
-        e.preventDefault();
-        var val = this.value.trim().split(',')[0];
-        if (val.length < 5) return;
-        fetch('/geocodificar/?q=' + encodeURIComponent(val + ', Parauapebas'))
-          .then(function(r) { return r.json(); })
-          .then(function(data) {
-            if (data && data.length > 0) {
-              var lat = parseFloat(data[0].lat);
-              var lng = parseFloat(data[0].lon);
-              mapaCheckout.setView([lat, lng], 16);
-            }
-          })
-          .catch(function() {});
+      var digitos = valor('telefone').replace(/\D/g, '');
+      if (!digitos) erros.telefone = 'Informe seu WhatsApp.';
+      else if (!/^(\d{10,11}|55\d{10,11})$/.test(digitos)) {
+        erros.telefone = 'Confira o WhatsApp: use o DDD e o número, como (94) 9 0000-0000.';
       }
-    });
-  }
-
-  function iniciarMapaRetirada() {
-    if (mapaRetirada) return;
-    var LOJA_LAT = -6.066532, LOJA_LNG = -49.866094;
-    mapaRetirada = L.map('mapa-retirada').setView([LOJA_LAT, LOJA_LNG], 16);
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      attribution: '© OpenStreetMap'
-    }).addTo(mapaRetirada);
-    var lojaIcon = L.divIcon({
-      html: '<div style="background:#1A3FAA;color:white;border-radius:50%;width:28px;height:28px;display:flex;align-items:center;justify-content:center;font-size:14px;border:2px solid white;box-shadow:0 2px 6px rgba(0,0,0,0.3);">🏪</div>',
-      iconSize: [28, 28], iconAnchor: [14, 28], className: ''
-    });
-    L.marker([LOJA_LAT, LOJA_LNG], {icon: lojaIcon}).addTo(mapaRetirada).bindPopup('Aquawoman');
-  }
-
-  var tipoRecebimento = 'entrega';
-  var tipoPagamento = 'dinheiro';
-  var tipoQuando = 'depois';
-
-  function atualizarBotaoCheckout() {
-    const btns = [
-      document.getElementById('btn-confirmar'),
-      document.getElementById('btn-confirmar-mobile')
-    ];
-    const info = document.getElementById('info-btn');
-    const infoDesktop = document.getElementById('info-btn-desktop');
-    const local = tipoRecebimento === 'entrega' ? 'na entrega' : 'na retirada';
-    const acao = tipoRecebimento === 'entrega' ? 'Confirmar pedido →' : 'Confirmar retirada →';
-
-    btns.forEach(function(btn) {
-      if (!btn) return;
-      if (tipoPagamento === 'dinheiro') {
-        btn.textContent = acao;
-        btn.className = 'w-full bg-primary text-white py-3 rounded-xl font-medium hover:bg-marinho transition';
-        document.getElementById('input-pagamento').value = 'entrega';
-      } else if (tipoPagamento === 'pix') {
-        if (tipoQuando === 'agora') {
-          btn.textContent = 'Pagar agora via Pix →';
-          btn.className = 'w-full bg-primary text-white py-3 rounded-xl font-medium hover:bg-marinho transition';
-          document.getElementById('input-pagamento').value = 'online';
-        } else {
-          btn.textContent = acao;
-          btn.className = 'w-full bg-primary text-white py-3 rounded-xl font-medium hover:bg-marinho transition';
-          document.getElementById('input-pagamento').value = 'entrega';
-        }
-      } else if (tipoPagamento === 'cartao') {
-        if (tipoQuando === 'agora') {
-          btn.textContent = 'Pagar agora com Cartão →';
-          btn.className = 'w-full bg-primary text-white py-3 rounded-xl font-medium hover:bg-marinho transition';
-          document.getElementById('input-pagamento').value = 'online';
-        } else {
-          btn.textContent = acao;
-          btn.className = 'w-full bg-primary text-white py-3 rounded-xl font-medium hover:bg-marinho transition';
-          document.getElementById('input-pagamento').value = 'entrega';
-        }
-      }
-    });
-
-    var texto = '';
-    if (tipoPagamento === 'dinheiro') {
-      texto = `Você paga em dinheiro ${local}`;
-    } else if (tipoPagamento === 'pix') {
-      texto = tipoQuando === 'agora'
-        ? 'Você será redirecionado para pagar via Pix agora'
-        : `Você paga via Pix ${local}`;
-    } else if (tipoPagamento === 'cartao') {
-      texto = tipoQuando === 'agora'
-        ? 'Você será redirecionado para pagar com cartão agora'
-        : `Você paga no cartão ${local}`;
-    }
-
-    if (info) info.textContent = texto;
-    if (infoDesktop) infoDesktop.textContent = texto;
-  }
-
-  function selecionarRecebimento(el, tipo) {
-    document.querySelectorAll('.ck-opt').forEach(o => { o.classList.remove('active'); o.setAttribute('aria-pressed', 'false'); });
-    el.classList.add('active');
-    el.setAttribute('aria-pressed', 'true');
-    tipoRecebimento = tipo;
-    document.getElementById('campo-endereco').classList.toggle('hidden', tipo === 'retirada');
-    document.getElementById('box-retirada').classList.toggle('hidden', tipo === 'entrega');
-    document.getElementById('input-tipo-entrega').value = tipo;
-    document.getElementById('quando-lbl').textContent = tipo === 'entrega' ? 'Na entrega' : 'Na retirada';
-    document.getElementById('input-endereco').required = tipo === 'entrega';
-    atualizarBotaoCheckout();
-    if (tipo === 'retirada') {
-      setTimeout(function() {
-        iniciarMapaRetirada();
-        if (mapaRetirada) mapaRetirada.invalidateSize();
-      }, 100);
-    }
-  }
-
-  function selecionarPagamento(el, tipo) {
-    document.querySelectorAll('.ck-pay').forEach(p => { p.classList.remove('active'); p.setAttribute('aria-pressed', 'false'); });
-    el.classList.add('active');
-    el.setAttribute('aria-pressed', 'true');
-    tipoPagamento = tipo;
-    document.getElementById('input-forma-pagamento-tipo').value = tipo;
-    const quando = document.getElementById('quando-pagar');
-    if (tipo === 'pix' || tipo === 'cartao') {
-      quando.classList.remove('hidden');
-      document.querySelectorAll('.ck-when')[0].classList.add('active');
-      document.querySelectorAll('.ck-when')[1].classList.remove('active');
-      document.querySelectorAll('.ck-when')[0].setAttribute('aria-pressed', 'true');
-      document.querySelectorAll('.ck-when')[1].setAttribute('aria-pressed', 'false');
-      tipoQuando = 'agora';
+      if (!valor('nome')) erros.nome = 'Informe seu nome.';
+    } else if (numero === 2) {
+      erros = { pagamento: marcado('pagamento') ? '' : 'Escolha uma forma de pagamento.' };
     } else {
-      quando.classList.add('hidden');
-      tipoQuando = 'depois';
+      erros = { troco_para: '' };
+      var forma = marcado('pagamento');
+      if (forma && forma.value === 'dinheiro' && valor('troco_para')) {
+        var troco = lerDinheiro(valor('troco_para'));
+        if (isNaN(troco)) erros.troco_para = 'Confira o valor do troco. Exemplo: 200,00.';
+        else if (troco < total) erros.troco_para = 'O troco precisa ser para um valor igual ou maior que o total do pedido.';
+      }
     }
-    atualizarBotaoCheckout();
+    return erros;
   }
 
-  function selecionarQuando(el, tipo) {
-    document.querySelectorAll('.ck-when').forEach(w => { w.classList.remove('active'); w.setAttribute('aria-pressed', 'false'); });
-    el.classList.add('active');
-    el.setAttribute('aria-pressed', 'true');
-    tipoQuando = tipo;
-    atualizarBotaoCheckout();
+  // Mostra os erros da etapa, põe o foco no primeiro e devolve true se está tudo certo.
+  function validar(numero) {
+    var erros = errosDaEtapa(numero);
+    var primeiro = null;
+    Object.keys(erros).forEach(function (nome) {
+      marcarErro(nome, erros[nome]);
+      if (erros[nome] && !primeiro) primeiro = nome;
+    });
+    if (!primeiro) return true;
+    if (etapa !== numero) irPara(numero, true);
+    campo(primeiro).focus();
+    return false;
   }
 
-  function confirmarPedido() {
-    document.getElementById('form-checkout').submit();
+  // ── O que aparece conforme as escolhas ──
+  function atualizar() {
+    var retirada = recebe('retirada');
+    mostrar(id('box-entrega'), !retirada);
+    mostrar(id('box-retirada'), retirada);
+    mostrar(id('endereco-salvo'), usaSalvo());
+    mostrar(id('endereco-novo'), !usaSalvo());
+    mostrar(id('aviso-cidade'), cidadeDeFora());
+
+    document.querySelectorAll('.js-rotulo-pagamento').forEach(function (rotulo) {
+      rotulo.textContent = retirada ? rotulo.dataset.retirada : rotulo.dataset.entrega;
+    });
+    var forma = marcado('pagamento');
+    mostrar(id('box-troco'), !!forma && forma.value === 'dinheiro');
+    preencherRevisao(retirada, forma);
   }
 
-  // ── Despachante: botões com data-acao ──
+  function textoDoEndereco(retirada) {
+    if (retirada) return id('endereco-loja').textContent;
+    if (usaSalvo()) return id('texto-endereco-salvo').textContent;
+    var texto = valor('rua') + ', ' + valor('numero') + ' — ' + valor('bairro') + ', ' + valor('cidade');
+    return valor('referencia') ? texto + ' (' + valor('referencia') + ')' : texto;
+  }
+
+  // Tudo entra por textContent: o que a pessoa digitou nunca vira HTML.
+  function preencherRevisao(retirada, forma) {
+    id('revisao-recebimento').textContent = retirada ? 'Retirada na loja' : 'Entrega em casa';
+    id('revisao-endereco').textContent = textoDoEndereco(retirada);
+    id('revisao-telefone').textContent = valor('telefone');
+    id('revisao-nome').textContent = valor('nome');
+    var fora = usaSalvo() ? !id('aviso-cidade-salvo').classList.contains('hidden') : cidadeDeFora();
+    mostrar(id('aviso-cidade-revisao'), !retirada && fora);
+    if (forma) {
+      id('revisao-pagamento').textContent = forma.closest('.opcao').querySelector('.js-rotulo-pagamento').textContent;
+      id('revisao-pagamento-texto').textContent = forma.dataset.revisao;
+    }
+  }
+
+  // ── Etapas ──
+  function irPara(numero, semFoco) {
+    etapa = Math.min(Math.max(numero, 1), ULTIMA);
+    atualizar();
+    document.querySelectorAll('.etapa').forEach(function (secao) {
+      mostrar(secao, parseInt(secao.dataset.etapa, 10) === etapa);
+    });
+    document.querySelectorAll('.passo').forEach(function (passo) {
+      var n = parseInt(passo.dataset.passo, 10);
+      passo.classList.toggle('passo-feito', n < etapa);
+      if (n === etapa) passo.setAttribute('aria-current', 'step');
+      else passo.removeAttribute('aria-current');
+    });
+    mostrar(id('btn-voltar'), etapa > 1);
+    mostrar(id('rotulo-total'), etapa === 1);
+    mostrar(id('btn-continuar'), etapa < ULTIMA);
+    mostrar(id('btn-fazer-pedido'), etapa === ULTIMA);
+    if (semFoco) return;
+    window.scrollTo(0, 0);
+    id('titulo-' + etapa).focus({ preventScroll: true });
+  }
+
+  function continuar() { if (validar(etapa)) irPara(etapa + 1); }
+
+  function trocarEndereco(usarSalvo) {
+    id('usar-endereco-salvo').disabled = !usarSalvo;
+    atualizar();
+    if (usarSalvo) document.querySelector('[data-acao="trocar-endereco"]').focus();
+    else campo('rua').focus();
+  }
+
   var ACOES = {
-    'selecionar-recebimento': function (el) { selecionarRecebimento(el, el.dataset.valor); },
-    'selecionar-pagamento': function (el) { selecionarPagamento(el, el.dataset.valor); },
-    'selecionar-quando': function (el) { selecionarQuando(el, el.dataset.valor); },
-    'alternar-mapa': toggleMapa,
-    'remover-pin': removerPin,
-    'confirmar-pedido': confirmarPedido,
+    'continuar': continuar,
+    'voltar-etapa': function () { irPara(etapa - 1); },
+    'ir-etapa': function (el) { irPara(parseInt(el.dataset.valor, 10)); },
+    'trocar-endereco': function () { trocarEndereco(false); },
+    'usar-endereco-salvo': function () { trocarEndereco(true); },
+    'ir-ao-campo': function (el) {
+      irPara(ETAPA_DO_CAMPO[el.dataset.valor] || 1, true);
+      campo(el.dataset.valor).focus();
+    },
   };
 
   document.addEventListener('click', function (e) {
     var alvo = e.target.closest('[data-acao]');
-    if (alvo && ACOES[alvo.dataset.acao]) ACOES[alvo.dataset.acao](alvo, e);
+    if (!alvo || !ACOES[alvo.dataset.acao]) return;
+    e.preventDefault(); // "Trocar" e os links do resumo de erros são <a> para funcionar sem JavaScript
+    ACOES[alvo.dataset.acao](alvo);
   });
+
+  form.addEventListener('change', atualizar);
+  form.addEventListener('input', function (e) {
+    // Começou a corrigir: tira o vermelho (a conferência volta no "Continuar").
+    if (e.target.getAttribute('aria-invalid')) marcarErro(e.target.name, '');
+    if (e.target.id === 'campo-cidade') mostrar(id('aviso-cidade'), cidadeDeFora());
+  });
+
+  form.addEventListener('submit', function (e) {
+    // Enter num campo das etapas 1 e 2 equivale a "Continuar".
+    if (etapa < ULTIMA) { e.preventDefault(); continuar(); return; }
+    if (enviando || !(validar(1) && validar(2) && validar(3))) { e.preventDefault(); return; }
+    enviando = true; // um segundo toque não manda o pedido de novo
+    id('btn-fazer-pedido').setAttribute('aria-disabled', 'true');
+  });
+  // Voltou com o botão do navegador: o formulário pode ser enviado outra vez.
+  window.addEventListener('pageshow', function () {
+    enviando = false;
+    id('btn-fazer-pedido').removeAttribute('aria-disabled');
+    atualizar();
+  });
+
+  // ── Início ──
+  document.querySelectorAll('.js-so').forEach(function (el) { el.classList.remove('hidden'); });
+  id('passos').classList.remove('hidden');
+  id('passos').classList.add('flex');
+  irPara(etapa, true);
+  var resumo = id('resumo-erros');
+  if (resumo) resumo.focus();
 })();

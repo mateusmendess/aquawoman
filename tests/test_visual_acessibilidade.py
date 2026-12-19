@@ -148,18 +148,16 @@ def test_botoes_so_com_icone_tem_nome_e_icones_sao_decorativos(client, produto):
     assert buscar["type"] == "submit"
 
 
-def test_opcoes_do_checkout_sao_botoes_com_estado(client, produto, cliente_logado):
+def test_opcoes_do_checkout_sao_radios_de_verdade(client, produto, cliente_logado, pix_ligado):
     client.post(reverse("pedidos:carrinho_adicionar", args=[produto.id]))
 
     tags = _tags(client.get("/checkout/").content.decode())
-    opcoes = [
-        (t, a) for t, a in tags
-        if {"ck-opt", "ck-pay", "ck-when"} & set(a.get("class", "").split())
-    ]
+    radios = [a for t, a in tags if t == "input" and a.get("type") == "radio"]
 
-    assert len(opcoes) == 7
-    assert all(t == "button" and a.get("type") == "button" for t, a in opcoes)
-    assert all(a.get("aria-pressed") in ("true", "false") for _, a in opcoes)
+    assert [a["value"] for a in radios if a["name"] == "recebimento"] == ["entrega", "retirada"]
+    assert [a["value"] for a in radios if a["name"] == "pagamento"] == ["pix_agora", "dinheiro", "cartao", "pix"]
+    assert [a["value"] for a in radios if "checked" in a] == ["entrega", "pix_agora"]
+    assert not any("aria-pressed" in a for _, a in tags)
 
 
 def test_mensagem_de_erro_fica_fixa_com_botao_de_fechar(client):

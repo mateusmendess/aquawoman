@@ -1,0 +1,13 @@
+{# Um campo do checkout: rótulo, caixa e a mensagem de erro logo abaixo (o checkout.js usa o mesmo <p>). #}
+<div class="mb-3">
+  <label for="campo-{{ nome }}" class="rotulo">{{ rotulo }}</label>
+  <input type="{{ tipo|default:'text' }}" name="{{ nome }}" id="campo-{{ nome }}" value="{{ valor }}" maxlength="{{ limite }}"
+    class="campo {% if erro %}campo-erro{% endif %}"
+    {% if exemplo %}placeholder="{{ exemplo }}"{% endif %}
+    {% if teclado %}inputmode="{{ teclado }}"{% endif %}
+    {% if auto %}autocomplete="{{ auto }}"{% endif %}
+    {% if obrigatorio %}required{% endif %}
+    {% if erro %}aria-invalid="true"{% endif %}
+    aria-describedby="erro-{{ nome }}">
+  <p id="erro-{{ nome }}" class="texto-erro {% if not erro %}hidden{% endif %}">{{ erro }}</p>
+</div>
