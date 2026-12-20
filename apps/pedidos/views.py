@@ -15,6 +15,7 @@ from .whatsapp import link_do_mapa, link_whatsapp, mensagem_whatsapp
 from django.conf import settings
 from django.utils.html import escape
 from apps.clientes.models import Cliente
+from apps.clientes.sessao import cliente_da_sessao, login_cliente_required
 from django.http import JsonResponse
 import urllib.request
 import urllib.parse
@@ -27,14 +28,6 @@ import time
 import resend
 
 logger = logging.getLogger(__name__)
-
-def login_cliente_required(view_func):
-    def wrapper(request, *args, **kwargs):
-        if not request.session.get('cliente_id'):
-            request.session['next'] = request.path
-            return redirect('clientes:login')
-        return view_func(request, *args, **kwargs)
-    return wrapper
 
 AVISOS_NA_SESSAO = 'avisos_carrinho'  # ajustes feitos no checkout, para o carrinho mostrar no topo
 POUCAS_UNIDADES = 5  # estoque até aqui: o carrinho mostra "últimas N unidades"
@@ -401,7 +394,7 @@ def checkout(request):
         messages.error(request, 'Seu carrinho está vazio!')
         return redirect('produtos:lista')
 
-    cliente = Cliente.objects.get(id=request.session['cliente_id'])
+    cliente = request.cliente
 
     # Lê preço, situação e estoque atuais (no POST, é o que vale para gravar).
     itens = carrinho.itens(recarregar=True)
@@ -462,7 +455,7 @@ def checkout(request):
 @login_cliente_required
 def confirmacao(request, pedido_id):
     # Só o dono vê. Pedido de outra pessoa dá o mesmo 404 de um número que não existe.
-    pedido = get_object_or_404(Pedido, id=pedido_id, cliente_id=request.session['cliente_id'])
+    pedido = get_object_or_404(Pedido, id=pedido_id, cliente=request.cliente)
     aguardando = pedido.status == 'pendente'
     pix = pedido.forma_pagamento == 'pix_agora' and aguardando  # pago ou cancelado: não mostra mais o código
     codigo = codigo_do_pedido(pedido) if pix and pix_configurado() and pedido.total > 0 else ''
@@ -517,8 +510,7 @@ def get_progress_steps(status, forma_recebimento='entrega'):
 
 @login_cliente_required
 def meus_pedidos(request):
-    cliente_id = request.session.get('cliente_id')
-    pedidos = Pedido.objects.filter(cliente_id=cliente_id).order_by('-criado_em')
+    pedidos = Pedido.objects.filter(cliente=request.cliente).order_by('-criado_em')
     pedidos_com_steps = [
         {'pedido': p, 'progress_steps': get_progress_steps(p.status, p.forma_recebimento)}
         for p in pedidos
@@ -528,9 +520,10 @@ def meus_pedidos(request):
     })
 
 
+@login_cliente_required
 def pedido_status(request, pedido_id):
-    cliente_id = request.session.get('cliente_id')
-    pedido = get_object_or_404(Pedido, id=pedido_id, cliente_id=cliente_id)
+    # Mesma regra da confirmação: de outro cliente, sem cliente ou inexistente dá o mesmo 404.
+    pedido = get_object_or_404(Pedido, id=pedido_id, cliente=request.cliente)
     return render(request, 'pedidos/partials/pedido_card.html', {
         'pedido': pedido,
         'progress_steps': get_progress_steps(pedido.status, pedido.forma_recebimento),
@@ -545,7 +538,7 @@ def geocodificar(request):
     """Endereço digitado -> ponto, pelo Nominatim. Só para cliente logado, com limite por sessão.
 
     Devolve {"lat": .., "lng": ..} ou [] (não achou); nunca o JSON do serviço nem o texto de um erro."""
-    if not request.session.get('cliente_id'):
+    if cliente_da_sessao(request) is None:
         return JsonResponse({'erro': 'Entre na sua conta para buscar no mapa.'}, status=401)
 
     q = ' '.join(request.GET.get('q', '').replace('\x00', '').split())
