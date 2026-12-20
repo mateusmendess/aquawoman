@@ -209,6 +209,44 @@ def test_endereco_salvo_e_relido_da_conta_e_ignora_o_texto_do_post(comprar, clie
     assert cliente_logado.endereco == "Rua Salva, 10 — Centro, Parauapebas"
 
 
+# O pino do mapa (latitude/longitude da conta) pertence ao endereço salvo.
+PINO = (Decimal("-6.100000"), Decimal("-49.900000"))
+SEM_PINO = (None, None)
+SALVO = "Rua Salva, 10 — Centro, Parauapebas"
+NOVO = "Rua Nova, s/n — Bairro A, Parauapebas"
+
+
+@pytest.mark.parametrize("extra, pino_do_pedido, endereco_da_conta, pino_da_conta", [
+    ({"usar_endereco_salvo": "1"}, PINO, SALVO, PINO),
+    ({}, SEM_PINO, SALVO, PINO),
+    ({"salvar_endereco": "1"}, SEM_PINO, NOVO, SEM_PINO),
+    ({"recebimento": "retirada", "usar_endereco_salvo": "1", "salvar_endereco": "1"}, SEM_PINO, SALVO, PINO),
+], ids=["endereco_salvo", "novo_sem_salvar", "novo_salvo_na_conta", "retirada"])
+def test_pino_do_mapa_so_acompanha_o_endereco_salvo(
+    comprar, cliente_logado, extra, pino_do_pedido, endereco_da_conta, pino_da_conta
+):
+    Cliente.objects.filter(pk=cliente_logado.pk).update(latitude=PINO[0], longitude=PINO[1])
+    comprar(**extra)
+    pedido = Pedido.objects.get()
+    assert (pedido.latitude, pedido.longitude) == pino_do_pedido
+    cliente_logado.refresh_from_db()
+    assert cliente_logado.endereco == endereco_da_conta
+    assert (cliente_logado.latitude, cliente_logado.longitude) == pino_da_conta
+
+
+def test_pedido_que_falha_nao_mexe_no_endereco_nem_no_pino_da_conta(comprar, cliente_logado, monkeypatch):
+    Cliente.objects.filter(pk=cliente_logado.pk).update(latitude=PINO[0], longitude=PINO[1])
+
+    def sem_estoque(pedido):
+        raise views.EstoqueInsuficiente(["Produto 1"])
+
+    monkeypatch.setattr(views, "reservar", sem_estoque)
+    comprar(salvar_endereco="1")
+    assert Pedido.objects.count() == 0
+    cliente_logado.refresh_from_db()
+    assert (cliente_logado.endereco, cliente_logado.latitude, cliente_logado.longitude) == (SALVO, *PINO)
+
+
 def test_usar_endereco_salvo_sem_ter_um_exige_os_campos(comprar, cliente_logado):
     Cliente.objects.filter(pk=cliente_logado.pk).update(endereco="")
     resposta = comprar(usar_endereco_salvo="1", rua="", numero="", bairro="", cidade="")

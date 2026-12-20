@@ -114,7 +114,7 @@ def test_pedido_valido_grava_total_e_precos_atuais(client, cliente_logado, produ
     assert resposta["Location"] == f"/confirmacao/{pedido.id}/"
     assert pedido.total == Decimal("22.05")
     assert pedido.forma_pagamento == "dinheiro"
-    assert pedido.latitude == Decimal("-6.100000")
+    assert pedido.latitude is None  # endereço digitado: o pino da conta é de outro endereço
     item = ItemPedido.objects.get(pedido=pedido)
     assert item.quantidade == 3
     assert item.preco_unitario == Decimal("7.35")

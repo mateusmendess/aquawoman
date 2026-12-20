@@ -359,15 +359,16 @@ def checkout(request):
         messages.error(request, 'Seu carrinho mudou. Confira os itens antes de finalizar.')
         return redirect('pedidos:carrinho')
 
-    retirada = dados['forma_recebimento'] == 'retirada'
+    # O pino da conta é do endereço salvo: com endereço digitado agora (ou retirada) o pedido vai sem pino.
+    com_pino = dados['forma_recebimento'] == 'entrega' and valores['usar_endereco_salvo']
     try:
         with transaction.atomic():
             pedido = Pedido.objects.create(
                 **dados,
                 total=total,
                 cliente_id=cliente.id,
-                latitude=None if retirada else cliente.latitude,
-                longitude=None if retirada else cliente.longitude,
+                latitude=cliente.latitude if com_pino else None,
+                longitude=cliente.longitude if com_pino else None,
             )
             for item in itens:
                 ItemPedido.objects.create(
@@ -379,7 +380,10 @@ def checkout(request):
             # Trava os produtos e baixa o estoque; se faltar, nada do pedido é gravado.
             reservar(pedido)
             if guardar_endereco:
-                Cliente.objects.filter(id=cliente.id).update(endereco=dados['endereco'])
+                # O pino guardado era do endereço antigo: sai junto com ele.
+                Cliente.objects.filter(id=cliente.id).update(
+                    endereco=dados['endereco'], latitude=None, longitude=None
+                )
             transaction.on_commit(lambda: enviar_email_pedido(pedido))
     except EstoqueInsuficiente as erro:
         messages.error(request, str(erro))
