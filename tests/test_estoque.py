@@ -6,6 +6,7 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
 from apps.clientes.models import Cliente
+from apps.clientes.sessao import MARCA, marca_da_senha
 from apps.pedidos.carrinho import Carrinho
 from apps.pedidos.estoque import EstoqueInsuficiente, devolver, mudar_status, reservar
 from apps.pedidos.models import ItemPedido, Pedido
@@ -40,6 +41,7 @@ def cliente_logado(client):
     )
     sessao = client.session
     sessao["cliente_id"] = cliente.id
+    sessao[MARCA] = marca_da_senha(cliente)
     sessao.save()
     return cliente
 

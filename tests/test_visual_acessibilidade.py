@@ -7,6 +7,7 @@ from django.contrib.auth.hashers import make_password
 from django.urls import reverse
 
 from apps.clientes.models import Cliente
+from apps.clientes.sessao import MARCA, marca_da_senha
 from apps.produtos.models import Categoria, Produto
 
 pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("estaticos_simples")]
@@ -61,6 +62,7 @@ def cliente_logado(client):
     )
     sessao = client.session
     sessao["cliente_id"] = cliente.id
+    sessao[MARCA] = marca_da_senha(cliente)
     sessao["cliente_nome"] = "Pessoa"
     sessao.save()
     return cliente
@@ -170,7 +172,7 @@ def test_mensagem_de_erro_fica_fixa_com_botao_de_fechar(client):
 
 
 def test_mensagem_de_sucesso_sai_sozinha(client, cliente_logado):
-    resposta = client.get("/logout/", follow=True)
+    resposta = client.post("/logout/", follow=True)
     tags = _tags(resposta.content.decode())
 
     mensagem = next(a for _, a in tags if "django-message" in a.get("class", "").split())

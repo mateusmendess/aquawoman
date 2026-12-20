@@ -1,93 +1,166 @@
-from django.shortcuts import render, redirect
 from django.contrib import messages
-from django.contrib.auth.hashers import make_password, check_password
-from .models import Cliente
-from .sessao import login_cliente_required
+from django.contrib.auth import get_user_model
+from django.contrib.auth.hashers import check_password, make_password
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError
+from django.db import IntegrityError, transaction
+from django.shortcuts import redirect, render
+from django.utils.http import url_has_allowed_host_and_scheme
+from django.views.decorators.cache import never_cache
+from django.views.decorators.http import require_POST
 
+# A mesma regra de telefone do checkout, para as duas telas nunca discordarem.
+from apps.pedidos.views import _telefone_valido
+
+from .limite import MENSAGEM_BLOQUEADO, apagar_velhas, bloqueado, limpar_falhas, registrar_falha
+from .models import Cliente, TentativaLogin
+from .sessao import entrar_na_conta, login_cliente_required, primeiro_nome
+
+ERRO_LOGIN = 'E-mail ou senha incorretos.'
+ERRO_EMAIL_REPETIDO = 'Este email já está cadastrado.'
+# Conferido quando o e-mail não existe, para a resposta demorar o mesmo que com a senha errada.
+HASH_DE_MENTIRA = make_password('senha-de-mentira')
+
+
+def _texto(post, campo):
+    # O PostgreSQL recusa o caractere nulo (daria erro 500).
+    return post.get(campo, '').replace('\x00', '').strip()
+
+
+def _validar_dados(nome, telefone):
+    erros = {}
+    max_nome = Cliente._meta.get_field('nome').max_length
+    max_telefone = Cliente._meta.get_field('telefone').max_length
+    if not nome:
+        erros['nome'] = 'Informe seu nome.'
+    elif len(nome) > max_nome:
+        erros['nome'] = f'O nome pode ter no máximo {max_nome} caracteres.'
+    if telefone and (not _telefone_valido(telefone) or len(telefone) > max_telefone):
+        erros['telefone'] = 'Confira o telefone: use o DDD e o número, como (94) 9 0000-0000.'
+    return erros
+
+
+def _erro_da_senha(senha, nome, email):
+    """Mensagem de erro da senha nova, ou '' se ela serve."""
+    # Usuário que nunca é salvo: só leva o nome e o e-mail para a regra "senha parecida com os seus dados".
+    pessoa = get_user_model()(first_name=nome, email=email)
+    try:
+        validate_password(senha, pessoa)
+    except ValidationError as erro:
+        return ' '.join(erro.messages)
+    return ''
+
+
+@never_cache
 def cadastro(request):
-    if request.method == 'POST':
-        nome = request.POST.get('nome')
-        email = request.POST.get('email')
-        telefone = request.POST.get('telefone')
-        senha = request.POST.get('senha')
+    if request.method != 'POST':
+        return render(request, 'clientes/cadastro.html')
 
-        if Cliente.objects.filter(email=email).exists():
-            messages.error(request, 'Este email já está cadastrado.')
-            return render(request, 'clientes/cadastro.html')
+    valores = {
+        'nome': _texto(request.POST, 'nome'),
+        'email': _texto(request.POST, 'email').lower(),
+        'telefone': _texto(request.POST, 'telefone'),
+    }
+    senha = request.POST.get('senha', '')
 
-        cliente: Cliente = Cliente.objects.create(
-            nome=nome,
-            email=email,
-            telefone=telefone,
-            senha_hash=make_password(senha),
-        )
+    erros = _validar_dados(valores['nome'], valores['telefone'])
+    try:
+        Cliente._meta.get_field('email').clean(valores['email'], None)
+    except ValidationError:
+        erros['email'] = 'Informe um e-mail válido.'
+    else:
+        if Cliente.objects.filter(email__iexact=valores['email']).exists():
+            erros['email'] = ERRO_EMAIL_REPETIDO
+    erro_senha = _erro_da_senha(senha, valores['nome'], valores['email'])
+    if erro_senha:
+        erros['senha'] = erro_senha
 
-        request.session['cliente_id'] = cliente.id
-        request.session['cliente_nome'] = cliente.nome.split()[0]
-        messages.success(request, f'Bem-vindo, {cliente.nome}!')
-        return redirect('/')
-        
-    return render(request, 'clientes/cadastro.html')
-
-
-def login_view(request):
-    if request.method == 'POST':
-        email = request.POST.get('email')
-        senha = request.POST.get('senha')
-
+    if not erros:
         try:
-            cliente = Cliente.objects.get(email=email)
-            if check_password(senha, cliente.senha_hash):
-                request.session['cliente_id'] = cliente.id
-                request.session['cliente_nome'] = cliente.nome.split()[0]
-                messages.success(request, f'Bem-vindo, {cliente.nome}!')
-                next_url = request.session.pop('next', '/')
-                return redirect(next_url)
-            else:
-                messages.error(request, 'Senha incorreta.')
-        except Cliente.DoesNotExist:
-            messages.error(request, 'Email não encontrado.')
+            with transaction.atomic():
+                cliente = Cliente.objects.create(**valores, senha_hash=make_password(senha))
+        except IntegrityError:  # dois cadastros iguais no mesmo instante
+            erros['email'] = ERRO_EMAIL_REPETIDO
+    if erros:
+        return render(request, 'clientes/cadastro.html', {'valores': valores, 'erros': erros})
 
-    return render(request, 'clientes/login.html')
+    entrar_na_conta(request, cliente)
+    messages.success(request, f'Bem-vindo, {cliente.nome}!')
+    return redirect('/')
+
+
+@never_cache
+def login_view(request):
+    if request.method != 'POST':
+        return render(request, 'clientes/login.html')
+
+    email = _texto(request.POST, 'email').lower()
+    apagar_velhas()
+    if bloqueado(request, email, TentativaLogin.LOJA):
+        messages.error(request, MENSAGEM_BLOQUEADO)
+        return render(request, 'clientes/login.html', {'email': email})
+
+    cliente = Cliente.objects.filter(email__iexact=email).first()
+    senha_certa = check_password(request.POST.get('senha', ''), cliente.senha_hash if cliente else HASH_DE_MENTIRA)
+    if cliente is None or not senha_certa:
+        registrar_falha(request, email, TentativaLogin.LOJA)
+        messages.error(request, ERRO_LOGIN)
+        return render(request, 'clientes/login.html', {'email': email})
+
+    limpar_falhas(email, TentativaLogin.LOJA)
+    entrar_na_conta(request, cliente)
+    messages.success(request, f'Bem-vindo, {cliente.nome}!')
+    destino = request.session.pop('next', '/')
+    if not url_has_allowed_host_and_scheme(destino, {request.get_host()}, require_https=request.is_secure()):
+        destino = '/'
+    return redirect(destino)
 
 
 @login_cliente_required
 def minha_conta(request):
     return render(request, 'clientes/minha_conta.html', {'cliente': request.cliente})
 
+
+@require_POST
 def logout_view(request):
     request.session.flush()
     messages.success(request, 'Você saiu da conta.')
     return redirect('/')
 
+
 @login_cliente_required
 def editar_conta(request):
     cliente: Cliente = request.cliente
+    if request.method != 'POST':
+        return render(request, 'clientes/editar_conta.html', {'cliente': cliente, 'valores': cliente})
 
-    if request.method == 'POST':
-        nome = request.POST.get('nome', '').strip()
-        telefone = request.POST.get('telefone', '').strip()
-        senha_atual = request.POST.get('senha_atual', '')
-        senha_nova = request.POST.get('senha_nova', '')
+    valores = {campo: _texto(request.POST, campo) for campo in ('nome', 'telefone', 'endereco')}
+    senha_nova = request.POST.get('senha_nova', '')
 
-        if nome:
-            cliente.nome = nome
-            request.session['cliente_nome'] = nome.split()[0]
+    erros = _validar_dados(valores['nome'], valores['telefone'])
+    if senha_nova:
+        if not check_password(request.POST.get('senha_atual', ''), cliente.senha_hash):
+            erros['senha_atual'] = 'Senha atual incorreta.'
+        else:
+            erro_senha = _erro_da_senha(senha_nova, valores['nome'], cliente.email)
+            if erro_senha:
+                erros['senha_nova'] = erro_senha
+    if erros:
+        return render(request, 'clientes/editar_conta.html', {'cliente': cliente, 'valores': valores, 'erros': erros})
 
-        if telefone:
-            cliente.telefone = telefone
+    cliente.nome = valores['nome']
+    cliente.telefone = valores['telefone'] or cliente.telefone  # vazio mantém o que já estava
+    cliente.endereco = valores['endereco']
+    campos = ['nome', 'telefone', 'endereco']
+    if senha_nova:
+        cliente.senha_hash = make_password(senha_nova)
+        campos.append('senha_hash')
+    cliente.save(update_fields=campos)
 
-        endereco = request.POST.get('endereco', '').strip()
-        cliente.endereco = endereco
-
-        if senha_nova:
-            if not check_password(senha_atual, cliente.senha_hash):
-                messages.error(request, 'Senha atual incorreta.')
-                return render(request, 'clientes/editar_conta.html', {'cliente': cliente})
-            cliente.senha_hash = make_password(senha_nova)
-
-        cliente.save()
-        messages.success(request, 'Dados atualizados com sucesso!')
-        return redirect('clientes:minha_conta')
-
-    return render(request, 'clientes/editar_conta.html', {'cliente': cliente})
+    # A sessão só muda depois de salvar. Senha nova: as outras sessões caem, esta continua com a marca nova.
+    if senha_nova:
+        entrar_na_conta(request, cliente)
+    else:
+        request.session['cliente_nome'] = primeiro_nome(cliente)
+    messages.success(request, 'Dados atualizados com sucesso!')
+    return redirect('clientes:minha_conta')

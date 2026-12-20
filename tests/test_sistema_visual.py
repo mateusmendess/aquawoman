@@ -5,6 +5,7 @@ import pytest
 from django.contrib.auth.hashers import make_password
 
 from apps.clientes.models import Cliente
+from apps.clientes.sessao import MARCA, marca_da_senha
 from apps.produtos.models import Categoria, Produto
 from apps.produtos.templatetags.visual import ICONE_PADRAO, ICONES_POR_SLUG, icone_categoria
 
@@ -96,6 +97,7 @@ def test_erro_em_editar_conta_aparece_uma_vez_so(client):
     cliente = Cliente.objects.create(nome="Pessoa Um", email="pessoa1@example.com", senha_hash=make_password("x"))
     sessao = client.session
     sessao["cliente_id"] = cliente.id
+    sessao[MARCA] = marca_da_senha(cliente)
     sessao.save()
 
     resposta = client.post("/editar-conta/", {"nome": "Pessoa Um", "senha_atual": "errada", "senha_nova": "nova-senha-1"})

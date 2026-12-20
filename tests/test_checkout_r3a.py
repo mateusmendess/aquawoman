@@ -13,6 +13,7 @@ from django.db.migrations.executor import MigrationExecutor
 from django.urls import Resolver404, resolve
 
 from apps.clientes.models import Cliente
+from apps.clientes.sessao import MARCA, marca_da_senha
 from apps.pedidos import views
 from apps.pedidos.models import ItemPedido, Pedido
 from apps.produtos.models import Categoria, Produto
@@ -42,6 +43,7 @@ def _cliente(numero, endereco=""):
 def _entrar(client, cliente):
     sessao = client.session
     sessao["cliente_id"] = cliente.id
+    sessao[MARCA] = marca_da_senha(cliente)
     sessao.save()
 
 

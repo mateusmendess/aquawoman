@@ -38,9 +38,12 @@
       <a href="{% url 'clientes:editar_conta' %}" class="btn btn-secundario flex-1">
         Editar dados
       </a>
-      <a href="{% url 'clientes:logout' %}" class="btn btn-secundario flex-1">
-        Sair
-      </a>
+      <form method="post" action="{% url 'clientes:logout' %}" class="contents">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-secundario flex-1">
+          Sair
+        </button>
+      </form>
     </div>
   </div>
 

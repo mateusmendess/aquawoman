@@ -16,27 +16,35 @@
       {% csrf_token %}
       <div class="mb-4">
         <label for="id_nome" class="rotulo">Nome completo</label>
-        <input type="text" name="nome" id="id_nome" required
-          class="campo"
-          placeholder="Seu nome completo">
+        <input type="text" name="nome" id="id_nome"{% if erros.nome %} aria-invalid="true" aria-describedby="erro-nome"{% endif %} required
+          class="campo{% if erros.nome %} campo-erro{% endif %}"
+          placeholder="Seu nome completo"
+          value="{{ valores.nome }}">
+        {% if erros.nome %}<p id="erro-nome" class="texto-erro" role="alert">{{ erros.nome }}</p>{% endif %}
       </div>
       <div class="mb-4">
         <label for="id_email" class="rotulo">Email</label>
-        <input type="email" name="email" id="id_email" required
-          class="campo"
-          placeholder="seu@email.com">
+        <input type="email" name="email" id="id_email"{% if erros.email %} aria-invalid="true" aria-describedby="erro-email"{% endif %} required
+          class="campo{% if erros.email %} campo-erro{% endif %}"
+          placeholder="seu@email.com"
+          value="{{ valores.email }}">
+        {% if erros.email %}<p id="erro-email" class="texto-erro" role="alert">{{ erros.email }}</p>{% endif %}
       </div>
       <div class="mb-4">
         <label for="id_telefone" class="rotulo">Telefone / WhatsApp</label>
-        <input type="text" name="telefone" id="id_telefone"
-          class="campo"
-          placeholder="(94) 9 0000-0000">
+        <input type="text" name="telefone" id="id_telefone"{% if erros.telefone %} aria-invalid="true" aria-describedby="erro-telefone"{% endif %}
+          class="campo{% if erros.telefone %} campo-erro{% endif %}"
+          placeholder="(94) 9 0000-0000"
+          value="{{ valores.telefone }}">
+        {% if erros.telefone %}<p id="erro-telefone" class="texto-erro" role="alert">{{ erros.telefone }}</p>{% endif %}
       </div>
       <div class="mb-6">
         <label for="id_senha" class="rotulo">Senha</label>
-        <input type="password" name="senha" id="id_senha" required
-          class="campo"
+        <input type="password" name="senha" id="id_senha" aria-describedby="ajuda-senha{% if erros.senha %} erro-senha{% endif %}"{% if erros.senha %} aria-invalid="true"{% endif %} required
+          class="campo{% if erros.senha %} campo-erro{% endif %}"
           placeholder="••••••••">
+        <p id="ajuda-senha" class="mt-1 text-xs text-gray-600">Mínimo de 8 caracteres.</p>
+        {% if erros.senha %}<p id="erro-senha" class="texto-erro" role="alert">{{ erros.senha }}</p>{% endif %}
       </div>
       <button type="submit"
         class="btn btn-primario w-full mb-4">

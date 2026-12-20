@@ -17,9 +17,10 @@
 
       <div class="mb-4">
         <label for="id_nome" class="rotulo">Nome completo</label>
-        <input type="text" name="nome" id="id_nome"
-          class="campo"
-          value="{{ cliente.nome }}">
+        <input type="text" name="nome" id="id_nome"{% if erros.nome %} aria-invalid="true" aria-describedby="erro-nome"{% endif %}
+          class="campo{% if erros.nome %} campo-erro{% endif %}"
+          value="{{ valores.nome }}">
+        {% if erros.nome %}<p id="erro-nome" class="texto-erro" role="alert">{{ erros.nome }}</p>{% endif %}
       </div>
 
       <div class="mb-4">
@@ -31,31 +32,35 @@
 
       <div class="mb-6">
         <label for="id_telefone" class="rotulo">Telefone / WhatsApp</label>
-        <input type="text" name="telefone" id="id_telefone"
-          class="campo"
-          value="{{ cliente.telefone }}">
+        <input type="text" name="telefone" id="id_telefone"{% if erros.telefone %} aria-invalid="true" aria-describedby="erro-telefone"{% endif %}
+          class="campo{% if erros.telefone %} campo-erro{% endif %}"
+          value="{{ valores.telefone }}">
+        {% if erros.telefone %}<p id="erro-telefone" class="texto-erro" role="alert">{{ erros.telefone }}</p>{% endif %}
       </div>
 
       <div class="mb-6">
         <label for="id_endereco" class="rotulo">Endereço de entrega</label>
         <textarea name="endereco" id="id_endereco" rows="3"
           class="campo"
-          placeholder="Rua, número, bairro, cidade">{{ cliente.endereco }}</textarea>
+          placeholder="Rua, número, bairro, cidade">{{ valores.endereco }}</textarea>
       </div>
 
       <div class="border-t border-borda pt-6 mb-4">
         <p class="text-sm font-extrabold text-marinho mb-4">Alterar senha <span class="text-gray-600 font-normal">(opcional)</span></p>
         <div class="mb-4">
           <label for="id_senha_atual" class="rotulo">Senha atual</label>
-          <input type="password" name="senha_atual" id="id_senha_atual"
-            class="campo"
+          <input type="password" name="senha_atual" id="id_senha_atual"{% if erros.senha_atual %} aria-invalid="true" aria-describedby="erro-senha_atual"{% endif %}
+            class="campo{% if erros.senha_atual %} campo-erro{% endif %}"
             placeholder="••••••••">
+          {% if erros.senha_atual %}<p id="erro-senha_atual" class="texto-erro" role="alert">{{ erros.senha_atual }}</p>{% endif %}
         </div>
         <div class="mb-6">
           <label for="id_senha_nova" class="rotulo">Nova senha</label>
-          <input type="password" name="senha_nova" id="id_senha_nova"
-            class="campo"
+          <input type="password" name="senha_nova" id="id_senha_nova" aria-describedby="ajuda-senha{% if erros.senha_nova %} erro-senha_nova{% endif %}"{% if erros.senha_nova %} aria-invalid="true"{% endif %}
+            class="campo{% if erros.senha_nova %} campo-erro{% endif %}"
             placeholder="••••••••">
+          <p id="ajuda-senha" class="mt-1 text-xs text-gray-600">Mínimo de 8 caracteres.</p>
+          {% if erros.senha_nova %}<p id="erro-senha_nova" class="texto-erro" role="alert">{{ erros.senha_nova }}</p>{% endif %}
         </div>
       </div>
 

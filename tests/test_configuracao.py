@@ -57,4 +57,5 @@ def test_collectstatic_roda_em_pasta_vazia(settings, tmp_path):
     settings.STATIC_ROOT = destino
     call_command("collectstatic", "--noinput", verbosity=0)
     assert destino.is_dir()
-    assert any(destino.iterdir())
+    # O manifesto dá os nomes com hash; vem só do STORAGES (o STATICFILES_STORAGE antigo saiu no pedido 07).
+    assert (destino / "staticfiles.json").is_file()
