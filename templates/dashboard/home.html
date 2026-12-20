@@ -9,6 +9,8 @@
 {% block botao_zap %}{% endblock %}
 {% block js_busca %}{% endblock %}
 
+{% block extra_head %}<link rel="stylesheet" href="{% static 'vendor/leaflet/leaflet.css' %}">{% endblock %}
+
 {% block content %}
 <div class="max-w-6xl mx-auto px-4 py-8">
 
@@ -302,5 +304,6 @@
 {% endblock %}
 
 {% block extra_js %}
+<script src="{% static 'vendor/leaflet/leaflet.js' %}" defer></script>
 <script src="{% static 'js/painel.js' %}" defer></script>
 {% endblock %}

@@ -150,6 +150,9 @@ LOJA = {
     'telefone_exibicao': '(94) 98400-0463',
     'endereco_retirada': 'Av. dos Ipês, nº 4 — Parauapebas',
     'cidade': 'Parauapebas',
+    # Ponto da loja: mapa do checkout e link "Como chegar".
+    'latitude': -6.066532,
+    'longitude': -49.866094,
     # "Pix agora" (pedido R3a). Sem as três variáveis a opção não aparece no checkout.
     'pix': {
         'chave': os.getenv('PIX_CHAVE', '').strip(),

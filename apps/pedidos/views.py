@@ -4,14 +4,14 @@ from django.shortcuts import render, get_object_or_404, redirect
 from django.http import HttpResponse, HttpResponseBadRequest
 from django.contrib import messages
 from django.db import transaction
-from django.views.decorators.http import require_POST
+from django.views.decorators.http import require_GET, require_POST
 from apps.produtos.models import Produto
 from .carrinho import Carrinho
 from .estoque import EstoqueInsuficiente, reservar
 from .endereco import fora_da_cidade, montar_endereco
 from .models import Pedido, ItemPedido, rotulo_pagamento
 from .pix import codigo_do_pedido, pix_configurado, qr_svg
-from .whatsapp import link_whatsapp, mensagem_whatsapp
+from .whatsapp import link_do_mapa, link_whatsapp, mensagem_whatsapp
 from django.conf import settings
 from django.utils.html import escape
 from apps.clientes.models import Cliente
@@ -19,9 +19,14 @@ from django.http import JsonResponse
 import urllib.request
 import urllib.parse
 import json
+import logging
+import math
 import re
 import threading
+import time
 import resend
+
+logger = logging.getLogger(__name__)
 
 def login_cliente_required(view_func):
     def wrapper(request, *args, **kwargs):
@@ -31,24 +36,43 @@ def login_cliente_required(view_func):
         return view_func(request, *args, **kwargs)
     return wrapper
 
-def _avisar_ajustes(request, carrinho):
-    # Lê o carrinho (preço e estoque atuais) e avisa o que saiu ou foi ajustado.
-    itens = carrinho.itens()
-    for nome in carrinho.removidos:
-        messages.info(request, f'{nome or "Um produto"} saiu do carrinho: indisponível.')
-    for nome in carrinho.ajustados:
-        messages.info(request, f'Quantidade de {nome} ajustada ao estoque.')
-    return itens
+AVISOS_NA_SESSAO = 'avisos_carrinho'  # ajustes feitos no checkout, para o carrinho mostrar no topo
+POUCAS_UNIDADES = 5  # estoque até aqui: o carrinho mostra "últimas N unidades"
 
-def carrinho_detalhe(request):
-    carrinho = Carrinho(request)
-    _avisar_ajustes(request, carrinho)
-    context = {
+
+def _mensagens_de_ajuste(carrinho):
+    # Lê o carrinho (preço e estoque atuais) e diz o que saiu ou foi ajustado.
+    carrinho.itens()
+    saiu = [f'{nome or "Um produto"} saiu do carrinho: indisponível.' for nome in carrinho.removidos]
+    return saiu + [f'Quantidade de {nome} ajustada ao estoque.' for nome in carrinho.ajustados]
+
+
+def _avisar_ajustes(request, carrinho):
+    for texto in _mensagens_de_ajuste(carrinho):
+        messages.info(request, texto)
+
+
+def _contexto_carrinho(request, carrinho):
+    """O que o carrinho (página e pedaço trocado pelo htmx) precisa para se desenhar."""
+    avisos = request.session.pop(AVISOS_NA_SESSAO, []) + _mensagens_de_ajuste(carrinho)
+    return {
         'carrinho': carrinho,
         'total': carrinho.total(),
         'quantidade_total': len(carrinho),
+        'avisos_carrinho': avisos,
+        'poucas_unidades': POUCAS_UNIDADES,
     }
-    return render(request, 'pedidos/carrinho.html', context)
+
+
+def _itens_do_carrinho(request, carrinho):
+    """Pedaço trocado pelo htmx; o evento mantém o contador do cabeçalho em dia."""
+    response = render(request, 'pedidos/partials/itens_carrinho.html', _contexto_carrinho(request, carrinho))
+    response['HX-Trigger'] = f'{{"atualizarContador": "{len(carrinho)}"}}'
+    return response
+
+
+def carrinho_detalhe(request):
+    return render(request, 'pedidos/carrinho.html', _contexto_carrinho(request, Carrinho(request)))
 
 QUANTIDADE_MAXIMA_POR_PEDIDO = 99
 
@@ -95,10 +119,7 @@ def carrinho_remover(request, produto_id):
     carrinho = Carrinho(request)
     produto = get_object_or_404(Produto, id=produto_id)
     carrinho.remover(produto)
-    return render(request, 'pedidos/partials/itens_carrinho.html', {
-        'carrinho': carrinho,
-        'total': carrinho.total(),
-    })
+    return _itens_do_carrinho(request, carrinho)
 
 @require_POST
 def carrinho_atualizar(request, produto_id):
@@ -111,13 +132,7 @@ def carrinho_atualizar(request, produto_id):
     if quantidade < 0:
         return HttpResponseBadRequest('Quantidade inválida.')
     carrinho.definir_quantidade(produto, quantidade)
-    response = render(request, 'pedidos/partials/itens_carrinho.html', {
-        'carrinho': carrinho,
-        'total': carrinho.total(),
-    })
-    quantidade_total = len(carrinho)
-    response['HX-Trigger'] = f'{{"atualizarContador": "{quantidade_total}"}}'
-    return response
+    return _itens_do_carrinho(request, carrinho)
 
 def enviar_email_pedido(pedido):
     itens_texto = ''
@@ -132,12 +147,17 @@ def enviar_email_pedido(pedido):
     if pedido.observacao:
         extras += f'<p><strong>Observação:</strong> {escape(pedido.observacao)}</p>'
 
+    # Só números já validados entram no link: nada digitado pelo cliente.
+    link = link_do_mapa(pedido)
+    localizacao = f'<p><strong>Localização:</strong> <a href="{link}">{link}</a></p>' if link else ''
+
     html = f'''
     <h2>🛒 Novo pedido #{pedido.id} — Aquawoman</h2>
     <p><strong>Cliente:</strong> {escape(pedido.nome)}</p>
     <p><strong>Telefone:</strong> {escape(pedido.telefone)}</p>
     <p><strong>Recebimento:</strong> {recebimento}</p>
     <p><strong>Endereço:</strong> {escape(pedido.endereco)}</p>
+    {localizacao}
     <p><strong>Pagamento:</strong> {pedido.rotulo_pagamento}</p>
     {extras}
     <h3>Produtos:</h3>
@@ -177,6 +197,33 @@ OBSERVACAO_MAXIMA = 300
 LIMITES_ENDERECO = {'rua': 120, 'numero': 10, 'bairro': 80, 'referencia': 120, 'cidade': 60}
 ETAPA_DO_CAMPO = {'pagamento': 2, 'troco_para': 3, 'observacao': 3}  # os demais são da etapa 1
 
+# Ponto do mapa: caixa grande em volta do Brasil, só para barrar lixo. Nunca decide preço, estoque ou cidade.
+LIMITES_LATITUDE = (Decimal('-34'), Decimal('6'))
+LIMITES_LONGITUDE = (Decimal('-74'), Decimal('-28'))
+ERRO_PONTO = 'O ponto marcado no mapa não é válido. Marque de novo ou remova o ponto.'
+_COORDENADA = re.compile(r'-?[0-9]{1,3}(\.[0-9]{1,20})?')
+
+
+def _ler_coordenada(texto, limites):
+    """Número decimal dentro dos limites, com 6 casas. None se não for."""
+    if not _COORDENADA.fullmatch(texto):
+        return None
+    valor = Decimal(texto)
+    if not limites[0] <= valor <= limites[1]:
+        return None
+    return valor.quantize(Decimal('0.000001'))
+
+
+def _ponto_da_conta(cliente):
+    """Ponto salvo na conta como texto (latitude, longitude); vazio se faltar ou for inválido."""
+    if cliente.latitude is None or cliente.longitude is None:
+        return '', ''
+    latitude = _ler_coordenada(str(cliente.latitude), LIMITES_LATITUDE)
+    longitude = _ler_coordenada(str(cliente.longitude), LIMITES_LONGITUDE)
+    if latitude is None or longitude is None:
+        return '', ''
+    return str(latitude), str(longitude)
+
 
 def _formas_aceitas():
     """Formas que o checkout oferece e aceita agora ("Pix agora" só com a chave configurada)."""
@@ -205,11 +252,15 @@ def _telefone_valido(telefone):
 
 
 def _valores_iniciais(cliente):
+    usar_salvo = bool(cliente.endereco.strip())
+    latitude, longitude = _ponto_da_conta(cliente) if usar_salvo else ('', '')
     return {
+        'latitude': latitude,
+        'longitude': longitude,
         'nome': cliente.nome,
         'telefone': cliente.telefone,
         'recebimento': 'entrega',
-        'usar_endereco_salvo': bool(cliente.endereco.strip()),
+        'usar_endereco_salvo': usar_salvo,
         'rua': '', 'numero': '', 'bairro': '', 'referencia': '',
         'cidade': settings.LOJA['cidade'],
         'salvar_endereco': True,
@@ -231,6 +282,8 @@ def _validar_checkout(post, cliente, total):
     # O navegador envia cada quebra de linha como dois caracteres; o limite conta como a pessoa vê.
     valores['observacao'] = post.get('observacao', '').replace('\x00', '').replace('\r\n', '\n').strip()
     valores['salvar_endereco'] = 'salvar_endereco' in post
+    valores['latitude'] = _linha(post, 'latitude')
+    valores['longitude'] = _linha(post, 'longitude')
     salvo = cliente.endereco.strip()
     valores['usar_endereco_salvo'] = post.get('usar_endereco_salvo') == '1' and bool(salvo)
 
@@ -259,6 +312,14 @@ def _validar_checkout(post, cliente, total):
         endereco = montar_endereco(
             valores['rua'], valores['numero'], valores['bairro'], valores['cidade'], valores['referencia']
         )
+
+    # Ponto opcional, só na entrega (na retirada os campos são ignorados).
+    latitude = longitude = None
+    if valores['recebimento'] == 'entrega' and (valores['latitude'] or valores['longitude']):
+        latitude = _ler_coordenada(valores['latitude'], LIMITES_LATITUDE)
+        longitude = _ler_coordenada(valores['longitude'], LIMITES_LONGITUDE)
+        if latitude is None or longitude is None:
+            erros['ponto'] = ERRO_PONTO
 
     max_nome = Pedido._meta.get_field('nome').max_length
     max_telefone = Pedido._meta.get_field('telefone').max_length
@@ -292,6 +353,8 @@ def _validar_checkout(post, cliente, total):
         'forma_pagamento': valores['pagamento'],
         'troco_para': troco,
         'observacao': valores['observacao'],
+        'latitude': latitude,
+        'longitude': longitude,
     }
     guardar_endereco = endereco_novo and valores['salvar_endereco']
     return valores, dados, guardar_endereco, erros
@@ -303,6 +366,7 @@ def _render_checkout(request, carrinho, cliente, valores, erros=None):
     formas = _formas_aceitas()
     endereco_salvo = cliente.endereco.strip()
     cidade_digitada = montar_endereco('Rua', '1', 'Bairro', valores['cidade'])
+    ponto_salvo = _ponto_da_conta(cliente)
     return render(request, 'pedidos/checkout.html', {
         'carrinho': carrinho,
         'total': carrinho.total(),
@@ -311,6 +375,10 @@ def _render_checkout(request, carrinho, cliente, valores, erros=None):
         'erros': erros,
         'etapa_inicial': min((ETAPA_DO_CAMPO.get(campo, 1) for campo in erros), default=1),
         'endereco_salvo': endereco_salvo,
+        'ponto_salvo_latitude': ponto_salvo[0],
+        'ponto_salvo_longitude': ponto_salvo[1],
+        'link_como_chegar': 'https://www.google.com/maps/dir//'
+                            f"{settings.LOJA['latitude']},{settings.LOJA['longitude']}",
         'endereco_salvo_fora': fora_da_cidade(endereco_salvo),
         'cidade_fora': fora_da_cidade(cidade_digitada),
         'opcoes_pagamento': [
@@ -338,7 +406,7 @@ def checkout(request):
     # Lê preço, situação e estoque atuais (no POST, é o que vale para gravar).
     itens = carrinho.itens(recarregar=True)
     if not itens:
-        _avisar_ajustes(request, carrinho)
+        request.session[AVISOS_NA_SESSAO] = _mensagens_de_ajuste(carrinho)
         messages.error(request, 'Nenhum item do seu carrinho está disponível agora.')
         return redirect('pedidos:carrinho')
 
@@ -347,6 +415,7 @@ def checkout(request):
         valores = _valores_iniciais(cliente)
         if 'trocar' in request.GET:  # "Trocar" endereço sem JavaScript
             valores['usar_endereco_salvo'] = False
+            valores['latitude'] = valores['longitude'] = ''  # o ponto era do endereço salvo
         return _render_checkout(request, carrinho, cliente, valores)
 
     total = sum((item['subtotal'] for item in itens), Decimal('0'))
@@ -355,20 +424,16 @@ def checkout(request):
         return _render_checkout(request, carrinho, cliente, valores, erros)
 
     if carrinho.removidos or carrinho.ajustados:
-        _avisar_ajustes(request, carrinho)
+        request.session[AVISOS_NA_SESSAO] = _mensagens_de_ajuste(carrinho)
         messages.error(request, 'Seu carrinho mudou. Confira os itens antes de finalizar.')
         return redirect('pedidos:carrinho')
 
-    # O pino da conta é do endereço salvo: com endereço digitado agora (ou retirada) o pedido vai sem pino.
-    com_pino = dados['forma_recebimento'] == 'entrega' and valores['usar_endereco_salvo']
     try:
         with transaction.atomic():
             pedido = Pedido.objects.create(
                 **dados,
                 total=total,
                 cliente_id=cliente.id,
-                latitude=cliente.latitude if com_pino else None,
-                longitude=cliente.longitude if com_pino else None,
             )
             for item in itens:
                 ItemPedido.objects.create(
@@ -380,9 +445,9 @@ def checkout(request):
             # Trava os produtos e baixa o estoque; se faltar, nada do pedido é gravado.
             reservar(pedido)
             if guardar_endereco:
-                # O pino guardado era do endereço antigo: sai junto com ele.
+                # O ponto vai junto com o endereço; sem ponto, o do endereço antigo é apagado.
                 Cliente.objects.filter(id=cliente.id).update(
-                    endereco=dados['endereco'], latitude=None, longitude=None
+                    endereco=dados['endereco'], latitude=dados['latitude'], longitude=dados['longitude']
                 )
             transaction.on_commit(lambda: enviar_email_pedido(pedido))
     except EstoqueInsuficiente as erro:
@@ -471,10 +536,42 @@ def pedido_status(request, pedido_id):
         'progress_steps': get_progress_steps(pedido.status, pedido.forma_recebimento),
     })
 
+BUSCAS_POR_MINUTO = 10
+TAMANHO_DA_BUSCA = (3, 200)
+
+
+@require_GET
 def geocodificar(request):
-    q = request.GET.get('q', '')
-    url = 'https://nominatim.openstreetmap.org/search?format=json&q=' + urllib.parse.quote(q) + '&limit=1'
-    req = urllib.request.Request(url, headers={'User-Agent': 'Aquawoman/1.0'})
-    with urllib.request.urlopen(req) as r:
-        data = json.loads(r.read())
-    return JsonResponse(data, safe=False)
+    """Endereço digitado -> ponto, pelo Nominatim. Só para cliente logado, com limite por sessão.
+
+    Devolve {"lat": .., "lng": ..} ou [] (não achou); nunca o JSON do serviço nem o texto de um erro."""
+    if not request.session.get('cliente_id'):
+        return JsonResponse({'erro': 'Entre na sua conta para buscar no mapa.'}, status=401)
+
+    q = ' '.join(request.GET.get('q', '').replace('\x00', '').split())
+    if not TAMANHO_DA_BUSCA[0] <= len(q) <= TAMANHO_DA_BUSCA[1]:
+        return JsonResponse({'erro': 'Endereço curto ou longo demais para buscar.'}, status=400)
+
+    agora = time.time()
+    recentes = [hora for hora in request.session.get('buscas_mapa', []) if agora - hora < 60]
+    if len(recentes) >= BUSCAS_POR_MINUTO:
+        return JsonResponse({'erro': 'Muitas buscas seguidas. Espere um minuto.'}, status=429)
+    request.session['buscas_mapa'] = recentes + [agora]
+
+    parametros = urllib.parse.urlencode({'format': 'json', 'q': q, 'limit': 1, 'countrycodes': 'br'})
+    pedido_http = urllib.request.Request(
+        f'https://nominatim.openstreetmap.org/search?{parametros}', headers={'User-Agent': 'Aquawoman/1.0'}
+    )
+    try:
+        with urllib.request.urlopen(pedido_http, timeout=5) as resposta:
+            achados = json.loads(resposta.read())
+        if not achados:
+            return JsonResponse([], safe=False)
+        lat, lng = float(achados[0]['lat']), float(achados[0]['lon'])
+        if not (math.isfinite(lat) and math.isfinite(lng)):
+            raise ValueError('coordenada inválida')
+    except Exception as erro:  # rede, tempo esgotado ou resposta estranha: nunca vira 500
+        # Só o tipo do erro: o texto poderia conter o endereço buscado (dado pessoal).
+        logger.warning('geocodificar: falha no serviço de mapas (%s)', type(erro).__name__)
+        return JsonResponse({'erro': 'O serviço de mapas não respondeu.'}, status=502)
+    return JsonResponse({'lat': lat, 'lng': lng})
