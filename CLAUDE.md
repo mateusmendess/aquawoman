@@ -69,6 +69,7 @@ E-commerce de uma loja física de produtos de limpeza, descartáveis e piscina. 
 - Segurança: validar entrada, consultas parametrizadas (ORM), saída escapada, permissões testadas; nunca dado pessoal ou segredo em log.
 - Acesso por item: toda tela ou ação com ID na URL confere no servidor se a pessoa logada pode usar aquele item; teste obrigatório de que um cliente não abre nem altera o item de outro trocando o ID.
 - Toda rota nova entra na lista do teste guardião (`tests/test_rotas_guardiao.py`): pública, de cliente ou de staff. Tela de cliente usa o `login_cliente_required` de `apps/clientes/sessao.py`.
+- Só `entrar_na_conta` (`apps/clientes/sessao.py`) grava o cliente na sessão; em teste que monta a sessão à mão, grave também `sessao[MARCA] = marca_da_senha(cliente)`, senão a pessoa sai da conta.
 - Telas: responsivo (320, 390, 768 e 1280), contraste, navegação por teclado, rótulos nos campos e estados de erro e vazio.
 - Banco: sem consulta em loop nas telas principais; migrações cuidadosas. Migração que possa apagar ou alterar dados existentes: reporte no relatório e ESPERE a autorização do dono antes do merge.
 - Se algo do padrão não couber no pedido, REPORTE como achado; não amplie o escopo.

@@ -10,6 +10,7 @@ from django.db import connection
 from django.test.utils import CaptureQueriesContext
 
 from apps.clientes.models import Cliente
+from apps.clientes.sessao import MARCA, marca_da_senha
 from apps.produtos.models import Categoria, Produto
 
 RAIZ = Path(__file__).resolve().parent.parent
@@ -673,6 +674,7 @@ def test_botao_flutuante_nao_aparece_no_carrinho_checkout_e_painel(client, admin
     cliente = Cliente.objects.create(nome="Pessoa 1", email="pessoa1@exemplo.test", senha_hash="x")
     sessao = client.session
     sessao["cliente_id"] = cliente.id
+    sessao[MARCA] = marca_da_senha(cliente)
     sessao["carrinho"] = {str(produto.id): {"quantidade": 1}}
     sessao.save()
     client.force_login(admin_user)

@@ -15,6 +15,7 @@ from django.test import Client
 from django.urls import get_resolver, path, resolve
 
 from apps.clientes.models import Cliente
+from apps.clientes.sessao import MARCA, marca_da_senha
 from apps.pedidos.models import ItemPedido, Pedido
 from apps.produtos.models import Categoria, Produto
 from core import urls
@@ -136,6 +137,7 @@ def _logado_como(cliente):
     client = Client()
     sessao = client.session
     sessao["cliente_id"] = cliente.id
+    sessao[MARCA] = marca_da_senha(cliente)
     sessao.save()
     return client
 

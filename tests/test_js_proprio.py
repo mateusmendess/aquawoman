@@ -11,6 +11,7 @@ import pytest
 from django.urls import reverse
 
 from apps.clientes.models import Cliente
+from apps.clientes.sessao import MARCA, marca_da_senha
 from apps.pedidos.models import ItemPedido, Pedido
 from apps.produtos.models import Categoria, Produto
 
@@ -111,6 +112,7 @@ def ambiente(client, admin_user):
         pedidos.append(pedido)
     sessao = client.session
     sessao["cliente_id"] = cliente.id
+    sessao[MARCA] = marca_da_senha(cliente)
     sessao["cliente_nome"] = "Pessoa"
     sessao["carrinho"] = {str(produto.id): {"quantidade": 1}}
     sessao.save()

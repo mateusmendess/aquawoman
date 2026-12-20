@@ -7,7 +7,7 @@ from django.contrib.sessions.backends.db import SessionStore
 from django.test import Client, RequestFactory
 
 from apps.clientes.models import Cliente
-from apps.clientes.sessao import cliente_da_sessao
+from apps.clientes.sessao import MARCA, cliente_da_sessao, marca_da_senha
 from apps.pedidos.models import ItemPedido, Pedido
 from apps.produtos.models import Categoria, Produto
 
@@ -58,6 +58,7 @@ def _pedido(cliente, produto):
 def _entrar(client, cliente):
     sessao = client.session
     sessao["cliente_id"] = cliente.id
+    sessao[MARCA] = marca_da_senha(cliente)
     sessao["cliente_nome"] = "Pessoa"
     sessao.save()
 
@@ -197,7 +198,7 @@ def _requisicao(**sessao):
 
 
 def test_cliente_da_sessao_consulta_o_banco_uma_vez_so(pessoa_a, django_assert_num_queries):
-    request = _requisicao(cliente_id=pessoa_a.id)
+    request = _requisicao(cliente_id=pessoa_a.id, **{MARCA: marca_da_senha(pessoa_a)})
     with django_assert_num_queries(1):
         assert cliente_da_sessao(request) == pessoa_a
         assert cliente_da_sessao(request) == request.cliente == pessoa_a

@@ -23,7 +23,7 @@ E-commerce de uma loja física de produtos de limpeza, descartáveis e piscina. 
 - Formas de pagamento: `pix_agora`, `pix`, `dinheiro` e `cartao` (na retirada, os rótulos dizem "na retirada"). `pix_online` e `cartao_online` só existem em pedidos antigos; o checkout nunca aceita.
 - Pix agora (`apps/pedidos/pix.py`): o site monta o "copia e cola" e o QR com a chave da loja (variáveis `PIX_CHAVE`, `PIX_NOME_RECEBEDOR`, `PIX_CIDADE`), o valor e o número do pedido gravado. Sem as três variáveis a opção não aparece e o servidor a recusa. Não há confirmação automática: a loja confere o comprovante e muda o status no painel. O código some quando o pedido deixa de estar `pendente`.
 - Confirmação (`/confirmacao/<id>/`): só o cliente dono do pedido abre; outro cliente recebe 404 e quem não entrou vai para o login. Tem o botão que abre o WhatsApp com a mensagem pronta (`apps/pedidos/whatsapp.py`, com a linha "Localização" quando há ponto).
-- Cliente cria conta própria (modelo `Cliente`, separado dos usuários do Django) e faz login por sessão.
+- Cliente cria conta própria (modelo `Cliente`, separado dos usuários do Django) e faz login por sessão. E-mail sem espaços e em minúsculas, único sem diferenciar maiúscula; nome obrigatório; telefone opcional, com a mesma regra do checkout. Senha nova (cadastro e Editar Conta): mínimo de 8 caracteres, não comum, não só números e não parecida com o nome ou o e-mail; contas antigas com senha fraca continuam entrando.
 - Pedido nasce `pendente` (na tela, "Aguardando confirmação"); a loja avança para `confirmado`, `em_entrega`, `entregue` ou `cancelado` no painel. Toda mudança de status passa por `mudar_status` (`apps/pedidos/estoque.py`), e a rota do painel só aceita POST. No admin do Django, status e itens do pedido são só leitura.
 - Estoque: baixa ao criar o pedido, com os produtos travados no banco (`select_for_update`), e marca `estoque_reservado`. Cancelar devolve uma vez só; reabrir um cancelado reserva de novo ou é recusado se faltar estoque. Os outros status não mexem no estoque. Pedido com Pix não pago segura o estoque até ser cancelado no painel.
 - Carga do catálogo: feita por migração de dados, que lê um CSV guardado em `apps/produtos/dados/` (retrato fixo: nunca editar; carga nova = arquivo e migração novos). Produtos são criados ou atualizados pelo `codigo` da loja; produtos sem código e categorias fora da lista de 12 são desativados, nunca apagados. Uma linha inválida cancela a carga inteira. A migração tem volta (`migrate produtos 0002`). O comando `importar_catalogo <arquivo.csv>` usa a mesma regra: simula por padrão e só grava com `--aplicar`.
@@ -35,6 +35,7 @@ E-commerce de uma loja física de produtos de limpeza, descartáveis e piscina. 
 - `produtos.Categoria`: nome, slug (único), icone, ativo.
 - `produtos.Produto`: codigo (código da loja, único; vazio nos produtos antigos), nome, slug (único), descricao, preco, estoque, categoria (FK, PROTECT), foto (Cloudinary), ativo, destaque, criado_em, atualizado_em.
 - `clientes.Cliente`: nome, email (único), telefone, endereco, latitude, longitude, senha_hash, criado_em.
+- `clientes.TentativaLogin`: email (normalizado; no admin, o usuário digitado), ip (opcional), quando, origem (`loja` ou `admin`). Só falhas de login; apagadas depois de 1 dia.
 - `pedidos.Pedido`: nome, telefone, endereco, status, estoque_reservado (sim/não), forma_recebimento, forma_pagamento, troco_para (opcional), observacao, total, latitude, longitude, cliente (FK, SET_NULL), criado_em, atualizado_em.
 - `pedidos.ItemPedido`: pedido (FK, CASCADE), produto (FK, PROTECT), quantidade, preco_unitario.
 
@@ -43,9 +44,9 @@ E-commerce de uma loja física de produtos de limpeza, descartáveis e piscina. 
 |---|---|
 | produtos | `/` (home), `/produtos/` (lista com filtros, ordem e "Mostrar mais"), `/produtos/sugestoes/` (sugestões da busca, htmx), `/produtos/<slug>/` (página do produto) |
 | pedidos | `/carrinho/...`, `/checkout/`, `/confirmacao/<id>/`, `/meus-pedidos/`, `/status/<id>/`, `/geocodificar/` |
-| clientes | `/cadastro/`, `/login/`, `/logout/`, `/minha-conta/`, `/editar-conta/` |
+| clientes | `/cadastro/`, `/login/`, `/logout/` (só POST), `/minha-conta/`, `/editar-conta/` |
 | dashboard | `/painel/`, `/painel/pedido/<id>/status/` |
-| core | `/admin/`, `/sitemap.xml`, `/robots.txt` |
+| core | `/admin/`, `/admin/login/` (a tela do Django com limite de tentativas), `/sitemap.xml`, `/robots.txt` |
 
 ## 6. Plano da auditoria (um PR por pedido)
 01 base do fluxo e higiene do Git | 02 CI e qualidade | 03 dependências com falha | 04 licença | 05 pagamento verificado (substituído pelo R3a: Mercado Pago removido) | 06 acesso por item | 07 login, sessão e segurança | 08 carrinho e checkout | 09 estoque e status | 10 catálogo novo | 11 LGPD | 12 monitoramento | 13 e-mail | 14 limpeza e desempenho | 15 identidade visual e telas | 16 testes de navegador | 17 fotos | 18 fechamento.
@@ -64,18 +65,23 @@ Staging: não por enquanto (reavaliar no lançamento). Monitoramento de erros: s
 - Acesso por item: `/confirmacao/<id>/` e `/status/<id>/` filtram por `cliente=request.cliente`. Pedido de outro cliente, pedido sem cliente e número inexistente dão o mesmo 404, para não revelar se o pedido existe. `/meus-pedidos/` só lista os do dono.
 - Decisão (pedido 06): os números de pedido continuam sequenciais e não há link público com código aleatório (UUID). Toda tela de pedido exige login e dono; um link público seria uma porta a mais. O número na mensagem do WhatsApp continua.
 - Painel e `/admin/`: só contas staff do Django (`staff_member_required`); ser cliente logado não dá acesso.
+- Login (pedido 07): a mesma mensagem para e-mail inexistente e senha errada, e sempre confere uma senha (o tempo de resposta não revela se a conta existe). Depois do login só volta (`next`) para endereço do próprio site.
+- Limite de tentativas (`apps/clientes/limite.py`, no banco), na loja e no `/admin/login/`: 5 falhas do mesmo e-mail (ou usuário) em 15 minutos, ou 20 do mesmo IP somando loja e admin, bloqueiam por 15 minutos, mesmo com a senha certa. Login certo zera as falhas daquele e-mail. O IP vem do `X-Real-IP`, que o proxy do Railway sobrescreve; sem ele, vale só o limite por e-mail. Se um dia houver outro proxy na frente (ex.: CDN), reveja isso.
+- Sessão: só `entrar_na_conta` (`sessao.py`) grava o cliente na sessão. Ela troca a chave (o carrinho continua) e guarda uma marca derivada da senha; marca ausente ou diferente sai da conta, então trocar a senha derruba as outras sessões. O `ClienteDaSessaoMiddleware` confere isso em toda página de quem está logado.
+- Telas de cliente, login e cadastro respondem com `Cache-Control: no-store`. Sair da conta é só por POST, com csrf.
+- HTTPS (só com DEBUG=False): http vira https, cookies de sessão e csrf com Secure, e HSTS de 1 dia (o navegador só aceita https nesse prazo), sem subdomínios nem preload. Plano: subir o HSTS para 1 ano depois de uma semana no ar sem problema (pedido 14).
 - Teste guardião (`tests/test_rotas_guardiao.py`): percorre todas as rotas e falha se alguma não estiver classificada como pública, de cliente ou de staff; as de cliente e de staff são testadas com quem não pode entrar.
 
 ## 10. Estrutura de pastas
 ```
 aquawoman/
 ├── apps/
-│   ├── clientes/      # conta do cliente: cadastro, login, minha conta; sessao.py (quem está logado e o login_cliente_required)
+│   ├── clientes/      # conta do cliente: cadastro, login, minha conta; sessao.py (quem está logado e o login_cliente_required), limite.py (tentativas de login), middleware.py (confere a conta em toda página)
 │   ├── dashboard/     # painel da loja (staff)
 │   ├── pedidos/       # carrinho, checkout, pedidos, estoque e status; pix.py (copia e cola e QR), whatsapp.py (link e mensagem do pedido), endereco.py; comando wait_for_db
 │   └── produtos/      # catálogo, categorias, sitemap; consultas.py (busca, ordem, destaques da home, parecidos), context_processors.py (LOJA e categorias do menu); catalogo.py (carga), dados/ (CSV da carga); comando importar_catalogo; templatetags/visual.py (ícone provisório e nome curto por categoria) e loja.py (link do WhatsApp)
 ├── core/              # settings, urls, wsgi
-├── tests/             # testes do pytest (fumaça, configuração, acesso por item, guardião de rotas) e conftest
+├── tests/             # testes do pytest (fumaça, configuração, acesso por item, guardião de rotas, login e segurança) e conftest
 ├── templates/         # base.html, home e telas por app (com partials do HTMX)
 ├── static/            # vendor/leaflet (Leaflet 1.9.4 hospedado, com LICENSE), img (logo.png), js (main.js, busca.js, produto.js, produtos-lista.js, checkout.js, confirmacao.js, painel.js), fonts (Nunito woff2 própria + licença OFL), src/input.css (entrada do Tailwind: @font-face e componentes), css/tailwind.css (gerado; não editar)
 ├── tailwind.config.js # cores, cantos, sombra e fonte da loja; arquivos onde o Tailwind procura classes

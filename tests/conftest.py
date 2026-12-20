@@ -7,6 +7,13 @@ def _hash_rapido_nos_testes(settings):
     settings.PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
 
 
+@pytest.fixture(autouse=True)
+def _sem_redirecionar_para_https(settings):
+    # O cliente de teste fala http, e no CI (DEBUG=False) tudo viraria redirecionamento para https.
+    # O redirecionamento tem teste próprio em test_login_seguranca.py.
+    settings.SECURE_SSL_REDIRECT = False
+
+
 @pytest.fixture
 def pix_ligado(settings):
     # Chave, nome e cidade FALSOS, só para os testes.
