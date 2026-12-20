@@ -180,7 +180,9 @@
   }
 
   function criarMapa(elemento, centro, zoom, opcoes) {
+    opcoes.zoomControl = false; // o padrão fica à esquerda e em inglês
     var mapa = L.map(elemento, opcoes).setView(centro, zoom);
+    L.control.zoom({ position: 'topright', zoomInTitle: 'Aproximar', zoomOutTitle: 'Afastar' }).addTo(mapa);
     mapa.attributionControl.setPrefix(false); // só o crédito do OpenStreetMap
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 19,
