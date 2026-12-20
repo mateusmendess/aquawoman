@@ -94,6 +94,237 @@
     return false;
   }
 
+  // ── Ponto no mapa (opcional): os dois campos escondidos são a única fonte da verdade ──
+  var campoLat = campo('latitude');
+  var campoLng = campo('longitude');
+  var LOJA = [parseFloat(form.dataset.lojaLat), parseFloat(form.dataset.lojaLng)];
+  var temMapa = typeof window.L !== 'undefined'; // sem o Leaflet o checkout segue sem mapa e sem ponto
+  var mapaEntrega = null;
+  var mapaLoja = null;
+  var pino = null;
+  var vezDoPonto = 0; // resposta de GPS ou de busca que chega depois de outra ação é descartada
+  var buscando = false;
+
+  var ERROS_DE_LOCAL = {
+    1: 'Você não permitiu o acesso à localização. Sem problema: digite o endereço abaixo, ou toque no mapa para marcar o ponto.',
+    2: 'Não consegui pegar sua localização. Sem problema: digite o endereço abaixo, ou toque no mapa para marcar o ponto.',
+    3: 'A localização demorou demais. Tente de novo, ou toque no mapa para marcar o ponto.',
+  };
+  var SEM_RESULTADO = 'Não achei esse endereço. Toque no mapa para marcar o ponto.';
+  var ERROS_DE_BUSCA = {
+    401: 'Sua sessão terminou. Entre na sua conta de novo para buscar no mapa.',
+    429: 'Muitas buscas seguidas. Espere um minuto.',
+    outro: 'Não consegui buscar agora. Toque no mapa para marcar o ponto.',
+  };
+
+  function lerPonto() {
+    var lat = Number(campoLat.value);
+    var lng = Number(campoLng.value);
+    return campoLat.value && campoLng.value && isFinite(lat) && isFinite(lng) ? [lat, lng] : null;
+  }
+
+  function anunciar(texto) {
+    var regiao = id('aviso-mapa');
+    regiao.textContent = '';
+    setTimeout(function () { regiao.textContent = texto; }, 50); // o leitor de tela repete o mesmo texto
+  }
+
+  // Caixa de erro do mapa (localização ou busca); texto vazio esconde.
+  function avisoDoMapa(nome, texto) {
+    var caixa = id(nome);
+    caixa.querySelector('span').textContent = texto;
+    mostrar(caixa, texto !== '');
+    if (texto) anunciar(texto);
+  }
+
+  function limparAvisosDoMapa() {
+    avisoDoMapa('erro-localizacao', '');
+    avisoDoMapa('erro-busca', '');
+    mostrar(id('procurando-local'), false);
+  }
+
+  function atualizarSelo() {
+    var marcadoNoMapa = !!lerPonto();
+    mostrar(id('selo-local'), marcadoNoMapa);
+    mostrar(id('dica-marcado'), marcadoNoMapa);
+    mostrar(id('dica-sem-ponto'), !marcadoNoMapa);
+    // Valor estranho (erro do servidor) também pode ser removido.
+    mostrar(id('btn-remover-ponto'), !!(campoLat.value || campoLng.value));
+  }
+
+  // Grava o ponto (ou apaga, com lat === null) e redesenha o que depende dele.
+  function guardarPonto(lat, lng) {
+    vezDoPonto++;
+    campoLat.value = lat === null ? '' : lat.toFixed(6);
+    campoLng.value = lng === null ? '' : lng.toFixed(6);
+    mostrar(id('campo-ponto'), false);
+    limparAvisosDoMapa();
+    desenharPino();
+    atualizarSelo();
+  }
+
+  function marcarPonto(posicao, centrar) {
+    var lugar = L.latLng(posicao).wrap();
+    guardarPonto(lugar.lat, lugar.lng);
+    if (mapaEntrega && centrar) mapaEntrega.setView(lugar, 17);
+    anunciar('Local marcado no mapa');
+  }
+
+  function icone(classe, nome, tamanho, ancora) {
+    return L.divIcon({
+      className: classe,
+      html: '<i class="ti ' + nome + '" aria-hidden="true"></i>',
+      iconSize: [tamanho, tamanho],
+      iconAnchor: ancora,
+    });
+  }
+
+  function criarMapa(elemento, centro, zoom, opcoes) {
+    var mapa = L.map(elemento, opcoes).setView(centro, zoom);
+    mapa.attributionControl.setPrefix(false); // só o crédito do OpenStreetMap
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      // O Django manda "same-origin"; o OpenStreetMap exige saber de que site vem o pedido.
+      referrerPolicy: 'strict-origin-when-cross-origin',
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+    }).addTo(mapa);
+    L.marker(LOJA, { icon: icone('pino-loja', 'ti-building-store', 30, [15, 15]), interactive: false, keyboard: false }).addTo(mapa);
+    return mapa;
+  }
+
+  function desenharPino() {
+    if (!mapaEntrega) return;
+    var ponto = lerPonto();
+    if (!ponto) {
+      if (pino) pino.remove();
+      pino = null;
+      return;
+    }
+    if (pino) { pino.setLatLng(ponto); return; }
+    pino = L.marker(ponto, {
+      icon: icone('pino-mapa', 'ti-map-pin-filled', 40, [20, 37]),
+      draggable: true,
+      keyboard: true,
+      autoPan: true,
+      title: 'Ponto de entrega',
+    }).addTo(mapaEntrega);
+    pino.on('dragend', function () { marcarPonto(pino.getLatLng()); });
+    var elemento = pino.getElement();
+    elemento.setAttribute('aria-label', 'Ponto de entrega: use as setas para mover');
+    elemento.addEventListener('keydown', moverPinoPeloTeclado);
+  }
+
+  function moverPinoPeloTeclado(e) {
+    var passos = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
+    if (!passos[e.key]) return;
+    e.preventDefault();
+    e.stopPropagation();
+    var tamanho = e.shiftKey ? 30 : 5; // pixels
+    var atual = mapaEntrega.latLngToContainerPoint(pino.getLatLng());
+    marcarPonto(mapaEntrega.containerPointToLatLng(atual.add([passos[e.key][0] * tamanho, passos[e.key][1] * tamanho])));
+    mapaEntrega.panInside(pino.getLatLng(), { padding: [30, 40] });
+  }
+
+  function centrarEntrega() {
+    if (!mapaEntrega) return;
+    var ponto = lerPonto();
+    mapaEntrega.setView(ponto || LOJA, ponto ? 17 : 13, { animate: false });
+  }
+
+  function visivel(elemento) { return elemento.offsetParent !== null; }
+
+  // O Leaflet não mede um mapa escondido: cria na primeira vez que aparece e remede nas outras.
+  function desenharMapas() {
+    if (!temMapa) return;
+    var entrega = id('mapa-entrega');
+    if (visivel(entrega)) {
+      if (mapaEntrega) {
+        mapaEntrega.invalidateSize({ animate: false });
+      } else {
+        var ponto = lerPonto();
+        mapaEntrega = criarMapa(entrega, ponto || LOJA, ponto ? 17 : 13, { scrollWheelZoom: false });
+        mapaEntrega.on('click', function (e) { marcarPonto(e.latlng); });
+        entrega.addEventListener('keydown', function (e) {
+          if (e.key === 'Enter' && e.target === entrega) marcarPonto(mapaEntrega.getCenter());
+        });
+        desenharPino();
+      }
+    }
+    var loja = id('mapa-loja');
+    if (visivel(loja)) {
+      if (mapaLoja) {
+        mapaLoja.invalidateSize({ animate: false });
+      } else {
+        mapaLoja = criarMapa(loja, LOJA, 16, {
+          dragging: false, touchZoom: false, scrollWheelZoom: false, doubleClickZoom: false, boxZoom: false, keyboard: false,
+        });
+      }
+    }
+  }
+
+  function mostrarMapaMarcado() {
+    id('mapa-entrega').scrollIntoView({ block: 'nearest' });
+  }
+
+  function usarLocalizacao() {
+    limparAvisosDoMapa();
+    if (!navigator.geolocation) { avisoDoMapa('erro-localizacao', ERROS_DE_LOCAL[2]); return; }
+    var vez = ++vezDoPonto;
+    mostrar(id('procurando-local'), true);
+    anunciar('Procurando sua localização…');
+    // Só roda no toque do botão: o navegador pede a permissão nessa hora.
+    navigator.geolocation.getCurrentPosition(function (posicao) {
+      if (vez !== vezDoPonto) return;
+      marcarPonto([posicao.coords.latitude, posicao.coords.longitude], true);
+      mostrarMapaMarcado();
+    }, function (erro) {
+      if (vez !== vezDoPonto) return;
+      mostrar(id('procurando-local'), false);
+      avisoDoMapa('erro-localizacao', ERROS_DE_LOCAL[erro.code] || ERROS_DE_LOCAL[2]);
+    }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 });
+  }
+
+  // Só busca no toque do botão: o Nominatim proíbe completar enquanto a pessoa digita.
+  function acharNoMapa() {
+    if (buscando) return;
+    limparAvisosDoMapa();
+    var falta = !valor('rua') ? 'rua' : (!valor('cidade') ? 'cidade' : '');
+    if (falta) {
+      avisoDoMapa('erro-busca', 'Preencha a rua e a cidade para buscar.');
+      campo(falta).focus();
+      return;
+    }
+    var numero = /^s\/?n$/i.test(valor('numero')) ? '' : valor('numero');
+    var texto = [valor('rua'), numero, valor('bairro'), valor('cidade')].filter(Boolean).join(', ').slice(0, 200);
+    var vez = ++vezDoPonto;
+    buscando = true;
+    id('btn-achar').setAttribute('aria-disabled', 'true');
+    fetch(form.dataset.urlBusca + '?q=' + encodeURIComponent(texto), { credentials: 'same-origin' })
+      .then(function (resposta) {
+        if (!resposta.ok) throw resposta.status;
+        return resposta.json();
+      })
+      .then(function (achado) {
+        if (vez !== vezDoPonto) return;
+        if (typeof achado.lat !== 'number') { avisoDoMapa('erro-busca', SEM_RESULTADO); return; }
+        marcarPonto([achado.lat, achado.lng], true);
+        mostrarMapaMarcado();
+      })
+      .catch(function (status) {
+        if (vez === vezDoPonto) avisoDoMapa('erro-busca', ERROS_DE_BUSCA[status] || ERROS_DE_BUSCA.outro);
+      })
+      .then(function () {
+        buscando = false;
+        id('btn-achar').removeAttribute('aria-disabled');
+      });
+  }
+
+  function removerPonto() {
+    guardarPonto(null, null);
+    anunciar('Ponto removido');
+    id('mapa-entrega').focus({ preventScroll: true }); // o botão some: o foco não pode ficar perdido
+  }
+
   // ── O que aparece conforme as escolhas ──
   function atualizar() {
     var retirada = recebe('retirada');
@@ -101,6 +332,8 @@
     mostrar(id('box-retirada'), retirada);
     mostrar(id('endereco-salvo'), usaSalvo());
     mostrar(id('endereco-novo'), !usaSalvo());
+    mostrar(id('titulo-endereco'), !usaSalvo());
+    mostrar(id('salvar-bloco'), !usaSalvo());
     mostrar(id('aviso-cidade'), cidadeDeFora());
 
     document.querySelectorAll('.js-rotulo-pagamento').forEach(function (rotulo) {
@@ -122,6 +355,7 @@
   function preencherRevisao(retirada, forma) {
     id('revisao-recebimento').textContent = retirada ? 'Retirada na loja' : 'Entrega em casa';
     id('revisao-endereco').textContent = textoDoEndereco(retirada);
+    mostrar(id('revisao-ponto'), !retirada && !!lerPonto());
     id('revisao-telefone').textContent = valor('telefone');
     id('revisao-nome').textContent = valor('nome');
     var fora = usaSalvo() ? !id('aviso-cidade-salvo').classList.contains('hidden') : cidadeDeFora();
@@ -149,6 +383,7 @@
     mostrar(id('rotulo-total'), etapa === 1);
     mostrar(id('btn-continuar'), etapa < ULTIMA);
     mostrar(id('btn-fazer-pedido'), etapa === ULTIMA);
+    desenharMapas();
     if (semFoco) return;
     window.scrollTo(0, 0);
     id('titulo-' + etapa).focus({ preventScroll: true });
@@ -158,7 +393,13 @@
 
   function trocarEndereco(usarSalvo) {
     id('usar-endereco-salvo').disabled = !usarSalvo;
+    // O ponto é do endereço: o salvo volta com o ponto da conta; o novo começa sem ponto.
+    var latitude = usarSalvo ? form.dataset.pontoSalvoLat : '';
+    var longitude = usarSalvo ? form.dataset.pontoSalvoLng : '';
+    guardarPonto(latitude ? Number(latitude) : null, longitude ? Number(longitude) : null);
     atualizar();
+    desenharMapas();
+    centrarEntrega();
     if (usarSalvo) document.querySelector('[data-acao="trocar-endereco"]').focus();
     else campo('rua').focus();
   }
@@ -173,6 +414,9 @@
       irPara(ETAPA_DO_CAMPO[el.dataset.valor] || 1, true);
       campo(el.dataset.valor).focus();
     },
+    'usar-localizacao': usarLocalizacao,
+    'achar-no-mapa': acharNoMapa,
+    'remover-ponto': removerPonto,
   };
 
   document.addEventListener('click', function (e) {
@@ -182,7 +426,10 @@
     ACOES[alvo.dataset.acao](alvo);
   });
 
-  form.addEventListener('change', atualizar);
+  form.addEventListener('change', function () {
+    atualizar();
+    desenharMapas(); // entrega/retirada: um mapa some e o outro aparece
+  });
   form.addEventListener('input', function (e) {
     // Começou a corrigir: tira o vermelho (a conferência volta no "Continuar").
     if (e.target.getAttribute('aria-invalid')) marcarErro(e.target.name, '');
@@ -201,10 +448,14 @@
     enviando = false;
     id('btn-fazer-pedido').removeAttribute('aria-disabled');
     atualizar();
+    atualizarSelo();
+    desenharPino();
+    desenharMapas();
   });
 
   // ── Início ──
-  document.querySelectorAll('.js-so').forEach(function (el) { el.classList.remove('hidden'); });
+  document.querySelectorAll(temMapa ? '.js-so, .js-mapa' : '.js-so').forEach(function (el) { el.classList.remove('hidden'); });
+  atualizarSelo();
   id('passos').classList.remove('hidden');
   id('passos').classList.add('flex');
   irPara(etapa, true);

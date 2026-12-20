@@ -3,3 +3,5 @@
 *.jpeg binary
 *.gif binary
 *.ico binary
+# Arquivos de terceiros: bytes exatos (o hash do Leaflet é conferido em teste).
+static/vendor/** -text

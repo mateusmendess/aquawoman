@@ -1,5 +1,4 @@
 {% extends 'base.html' %}
-{% load static %}
 
 {% block title %}Carrinho — Aquawoman{% endblock %}
 
@@ -7,23 +6,12 @@
 {% block botao_zap %}{% endblock %}
 
 {% block content %}
-<div style="max-width: 560px; width: 100%; margin: 0 auto; padding: 32px 16px;">
+<div class="mx-auto w-full max-w-2xl px-4 pb-4 pt-4 md:pt-6 lg:max-w-5xl">
+  <h1 class="mb-3 text-[22px] font-extrabold leading-tight text-marinho">Seu carrinho</h1>
 
-  <h1 class="text-2xl font-extrabold text-marinho mb-6"><span aria-hidden="true">🛒</span> Meu Carrinho</h1>
-
-  <div class="cartao overflow-hidden mb-4 w-full">
-    <div id="itens-carrinho">
-      {% include 'pedidos/partials/itens_carrinho.html' %}
-    </div>
-  </div>
-
-  <div class="flex flex-col gap-2">
-    <a href="{% url 'pedidos:checkout' %}" class="btn btn-primario w-full">
-      Finalizar pedido →
-    </a>
-    <a href="/produtos/" class="btn btn-secundario w-full">
-      Continuar comprando
-    </a>
+  {# Tudo o que muda com o carrinho (avisos, itens, totais e barra) é trocado junto pelo htmx. #}
+  <div id="itens-carrinho">
+    {% include 'pedidos/partials/itens_carrinho.html' %}
   </div>
 </div>
 {% endblock %}

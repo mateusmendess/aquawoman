@@ -1,0 +1,16 @@
+{# Mapa de entrega. Só aparece com JavaScript e com o Leaflet carregado (o checkout.js tira o "hidden"). #}
+{# Fica logo depois de #endereco-novo: com o endereço salvo, o CSS esconde o que é só de endereço novo. #}
+<div id="mapa-bloco" class="js-mapa hidden">
+  <div class="so-endereco-novo mb-2">
+    <button type="button" id="btn-achar" class="btn btn-secundario" data-acao="achar-no-mapa"><i class="ti ti-search" aria-hidden="true"></i> Achar no mapa</button>
+    <p id="erro-busca" class="alerta alerta-erro mt-2 hidden"><i class="ti ti-alert-circle" aria-hidden="true"></i><span></span></p>
+  </div>
+  <div id="mapa-entrega" class="mapa" role="application" aria-label="Mapa para marcar o local da entrega" aria-describedby="ajuda-teclado"></div>
+  <p id="ajuda-teclado" class="sr-only">Pelo teclado: as setas movem o mapa e a tecla Enter marca o ponto no centro. Com o foco no pino, as setas movem o pino.</p>
+  <div class="mt-2 flex flex-wrap items-center gap-x-3">
+    <span id="selo-local" class="selo-local hidden"><i class="ti ti-circle-check" aria-hidden="true"></i> Local marcado</span>
+    <button type="button" id="btn-remover-ponto" class="link-acao hidden" data-acao="remover-ponto">Remover ponto</button>
+  </div>
+  <p id="dica-marcado" class="dica-mapa mb-2 hidden">Arraste o pino ou toque no mapa para ajustar.</p>
+  <p id="dica-sem-ponto" class="dica-mapa mb-2 mt-1">O ponto no mapa é opcional. Sem ele, a loja usa o endereço escrito. Toque no mapa para marcar.</p>
+</div>

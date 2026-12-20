@@ -63,8 +63,7 @@ def test_produto_indisponivel_sai_do_carrinho(client, produto, categoria, estado
     assert [i["produto"].id for i in itens] == [outro.id]
     assert resposta.context["total"] == Decimal("5.00")
     assert set(_sessao_carrinho(client)) == {str(outro.id)}
-    avisos = [str(m) for m in resposta.context["messages"]]
-    assert any("saiu do carrinho" in a for a in avisos)
+    assert any("saiu do carrinho" in a for a in resposta.context["avisos_carrinho"])
 
 
 def test_adicionar_nao_passa_do_estoque_e_responde_409(client, produto):

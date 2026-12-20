@@ -35,6 +35,7 @@
 
 ### Carrinho
 - Adicionar, remover e atualizar quantidades em tempo real via HTMX
+- Barra fixa com o total no celular; aviso de itens ajustados ao estoque
 - Contador do carrinho atualizado instantaneamente no navbar (desktop e mobile)
 - Acessível sem login — bloqueio apenas no checkout
 
@@ -42,6 +43,7 @@
 - Três etapas (Entrega, Pagamento, Revisar), com dados do cliente preenchidos automaticamente; funciona também sem JavaScript
 - Opção de entrega em casa ou retirada na loja
 - Endereço em campos separados, com opção de salvar na conta
+- Mapa opcional para conferir o local da entrega ("Usar minha localização", "Achar no mapa" e pino que se arrasta)
 - Opções de pagamento: Pix agora (QR Code e "copia e cola" com o valor), ou Pix, cartão e dinheiro (com troco) na entrega
 - Pedido gravado na hora e mensagem pronta para enviar à loja pelo WhatsApp
 
@@ -137,6 +139,8 @@ aquawoman/
 │   ├── css/
 │   ├── img/
 │   │   └── logo.png
+│   ├── vendor/
+│   │   └── leaflet/            # Leaflet 1.9.4 hospedado (BSD-2)
 │   └── js/
 │       ├── main.js
 │       ├── busca.js
@@ -156,6 +160,7 @@ aquawoman/
 │   ├── partials/
 │   ├── pedidos/
 │   │   ├── partials/
+│   │   │   ├── checkout_mapa.html
 │   │   │   ├── itens_carrinho.html
 │   │   │   └── pedido_card.html
 │   │   ├── carrinho.html
@@ -308,3 +313,5 @@ Feito por **Mateus Mendes**
 Copyright (c) 2026. Todos os direitos reservados.
 
 O código-fonte deste repositório está disponível publicamente apenas para consulta e demonstração (portfólio). Não é permitido copiar, modificar, distribuir ou usar este código, no todo ou em parte, sem autorização prévia e por escrito do autor.
+
+**Terceiros:** o [Leaflet](https://leafletjs.com) (pasta `static/vendor/leaflet/`) é distribuído sob a licença BSD 2-Clause, cujo texto está em `static/vendor/leaflet/LICENSE`; a frase acima não se aplica a ele.
