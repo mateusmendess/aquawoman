@@ -45,10 +45,12 @@ def _dados(**extra):
     dados = {
         "nome": "Pessoa 1",
         "telefone": "00000000000",
-        "endereco": "Rua Exemplo, 1",
-        "tipo_entrega": "entrega",
-        "pagamento": "entrega",
-        "forma_pagamento_tipo": "dinheiro",
+        "recebimento": "entrega",
+        "rua": "Rua Exemplo",
+        "numero": "1",
+        "bairro": "Centro",
+        "cidade": "Parauapebas",
+        "pagamento": "dinheiro",
     }
     dados.update(extra)
     return dados
@@ -57,18 +59,19 @@ def _dados(**extra):
 @pytest.mark.parametrize(
     "extra",
     [
-        {"forma_pagamento_tipo": "boleto"},
-        {"pagamento": "online", "forma_pagamento_tipo": "dinheiro"},
-        {"pagamento": "fiado"},
-        {"tipo_entrega": "drone"},
+        {"pagamento": "boleto"},
+        {"pagamento": "pix_online"},
+        {"pagamento": "cartao_online"},
+        {"pagamento": ""},
+        {"recebimento": "drone"},
         {"nome": "   "},
         {"telefone": ""},
         {"nome": "x" * 201},
-        {"tipo_entrega": "entrega", "endereco": "   "},
+        {"rua": "   "},
     ],
     ids=[
-        "forma_invalida", "dinheiro_online", "pagamento_invalido", "tipo_entrega_invalido",
-        "nome_vazio", "telefone_vazio", "nome_longo", "entrega_sem_endereco",
+        "forma_invalida", "pix_online_antigo", "cartao_online_antigo", "pagamento_vazio", "recebimento_invalido",
+        "nome_vazio", "telefone_vazio", "nome_longo", "entrega_sem_rua",
     ],
 )
 def test_dados_invalidos_nao_criam_pedido(client, cliente_logado, produto, extra):
@@ -77,12 +80,13 @@ def test_dados_invalidos_nao_criam_pedido(client, cliente_logado, produto, extra
     assert resposta.status_code == 200
     assert Pedido.objects.count() == 0
     assert client.session["carrinho"] == {str(produto.id): {"quantidade": 2}}
-    assert any(m.level_tag == "error" for m in resposta.context["messages"])
+    assert set(resposta.context["erros"]) == set(extra)
+    assert 'id="resumo-erros"' in resposta.content.decode()
 
 
 def test_retirada_grava_endereco_da_loja_sem_coordenadas(client, cliente_logado, produto):
     _por_no_carrinho(client, produto, 1)
-    resposta = client.post("/checkout/", _dados(tipo_entrega="retirada", endereco=""))
+    resposta = client.post("/checkout/", _dados(recebimento="retirada", rua=""))
     assert resposta.status_code == 302
     pedido = Pedido.objects.get()
     assert pedido.endereco == "Retirada na loja"
@@ -110,19 +114,11 @@ def test_pedido_valido_grava_total_e_precos_atuais(client, cliente_logado, produ
     assert resposta["Location"] == f"/confirmacao/{pedido.id}/"
     assert pedido.total == Decimal("22.05")
     assert pedido.forma_pagamento == "dinheiro"
-    assert pedido.latitude == Decimal("-6.100000")
+    assert pedido.latitude is None  # endereço digitado: o pino da conta é de outro endereço
     item = ItemPedido.objects.get(pedido=pedido)
     assert item.quantidade == 3
     assert item.preco_unitario == Decimal("7.35")
     assert "carrinho" not in client.session
-
-
-def test_pedido_online_redireciona_para_pagamento(client, cliente_logado, produto):
-    _por_no_carrinho(client, produto, 1)
-    resposta = client.post("/checkout/", _dados(pagamento="online", forma_pagamento_tipo="cartao"))
-    pedido = Pedido.objects.get()
-    assert pedido.forma_pagamento == "cartao_online"
-    assert resposta["Location"] == f"/pagamento/criar/{pedido.id}/"
 
 
 def test_falha_ao_gravar_item_nao_deixa_pedido(client, cliente_logado, produto, monkeypatch):
@@ -145,4 +141,3 @@ def test_get_nao_apaga_localizacao_do_cliente(client, cliente_logado, produto):
     cliente_logado.refresh_from_db()
     assert cliente_logado.latitude == Decimal("-6.100000")
     assert cliente_logado.longitude == Decimal("-49.900000")
-    assert resposta.context["cliente_lat"] == "-6.100000"

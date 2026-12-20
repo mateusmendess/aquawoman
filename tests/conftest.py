@@ -8,6 +8,15 @@ def _hash_rapido_nos_testes(settings):
 
 
 @pytest.fixture
+def pix_ligado(settings):
+    # Chave, nome e cidade FALSOS, só para os testes.
+    settings.LOJA = {
+        **settings.LOJA,
+        "pix": {"chave": "chave-falsa-de-teste", "nome": "Loja de Teste", "cidade": "Cidade Teste"},
+    }
+
+
+@pytest.fixture
 def estaticos_simples(settings):
     # Em producao os estaticos usam manifesto (precisa de collectstatic antes).
     # Nos testes de tela usamos o armazenamento simples para o {% static %} nao exigir o manifesto.

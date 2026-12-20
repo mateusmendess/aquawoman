@@ -1,6 +1,6 @@
 # 🛒 Aquawoman
 
-> E-commerce completo de produtos de limpeza e descartáveis com entrega em Parauapebas/PA. Sistema com loja, carrinho, checkout com mapa, painel administrativo e integração com Mercado Pago.
+> E-commerce completo de produtos de limpeza e descartáveis com entrega em Parauapebas/PA. Sistema com loja, carrinho, checkout em etapas, Pix, pedido pelo WhatsApp e painel administrativo.
 
 [![Deploy](https://img.shields.io/badge/deploy-railway-6366f1?style=for-the-badge&logo=railway)](https://aquawoman.up.railway.app)
 [![Python](https://img.shields.io/badge/Python-3.x-3776ab?style=for-the-badge&logo=python&logoColor=white)](https://python.org)
@@ -39,13 +39,11 @@
 - Acessível sem login — bloqueio apenas no checkout
 
 ### Checkout
-- Formulário com dados do cliente preenchidos automaticamente
+- Três etapas (Entrega, Pagamento, Revisar), com dados do cliente preenchidos automaticamente; funciona também sem JavaScript
 - Opção de entrega em casa ou retirada na loja
-- Mapa interativo (Leaflet + OpenStreetMap) colapsável para marcar o local de entrega
-- Marcador da loja visível no mapa para referência
-- Geocodificação reversa — clicou no mapa, endereço preenche automaticamente
-- Reset de pin e coordenadas ao entrar no checkout para evitar inconsistências
-- Opções de pagamento: Dinheiro, Pix ou Cartão (online via Mercado Pago ou na entrega)
+- Endereço em campos separados, com opção de salvar na conta
+- Opções de pagamento: Pix agora (QR Code e "copia e cola" com o valor), ou Pix, cartão e dinheiro (com troco) na entrega
+- Pedido gravado na hora e mensagem pronta para enviar à loja pelo WhatsApp
 
 ### Autenticação de clientes
 - Cadastro, login e logout
@@ -54,7 +52,7 @@
 
 ### Meus Pedidos
 - Histórico completo de pedidos do cliente
-- Barra de progresso visual com status em tempo real (Pendente → Confirmado → Em entrega → Entregue)
+- Barra de progresso visual com status em tempo real (Aguardando → Confirmado → Em entrega → Entregue)
 
 ### Painel administrativo
 - Dashboard com métricas: pedidos hoje, faturamento, total de pedidos, estoque baixo
@@ -67,7 +65,7 @@
 - Decremento automático de estoque ao marcar pedido como entregue
 
 ### Integrações
-- **Mercado Pago Checkout Pro** — pagamento online via Pix e Cartão
+- **Pix sem intermediário** — BR Code estático gerado pelo próprio site, com QR Code (segno)
 - **Resend** — emails transacionais (Railway bloqueia SMTP)
 - **Cloudinary** — armazenamento de imagens dos produtos
 - **Nominatim / OpenStreetMap** — geocodificação e mapas
@@ -83,7 +81,7 @@
 | Banco de dados | SQLite (local) / PostgreSQL (produção) |
 | Frontend | Tailwind CSS, HTMX, JavaScript |
 | Mapas | Leaflet.js, OpenStreetMap, Nominatim, OSRM |
-| Pagamentos | Mercado Pago Checkout Pro |
+| Pagamentos | Pix (BR Code estático, QR com segno) |
 | Email | Resend |
 | Imagens | Cloudinary |
 | Deploy | Railway |
@@ -107,10 +105,6 @@ aquawoman/
 │   │   ├── models.py
 │   │   ├── urls.py
 │   │   └── views.py
-│   ├── pagamentos/             # Integração Mercado Pago
-│   │   ├── models.py
-│   │   ├── urls.py
-│   │   └── views.py
 │   ├── pedidos/                # Carrinho, checkout e pedidos
 │   │   ├── management/
 │   │   │   └── commands/
@@ -119,9 +113,12 @@ aquawoman/
 │   │   ├── admin.py
 │   │   ├── carrinho.py
 │   │   ├── context_processors.py
+│   │   ├── endereco.py
 │   │   ├── models.py
+│   │   ├── pix.py
 │   │   ├── urls.py
-│   │   └── views.py
+│   │   ├── views.py
+│   │   └── whatsapp.py
 │   └── produtos/               # Catálogo e categorias
 │       ├── migrations/
 │       ├── admin.py
@@ -225,7 +222,9 @@ SECRET_KEY=sua-chave-secreta
 DEBUG=True
 DATABASE_URL=sqlite:///db.sqlite3
 CLOUDINARY_URL=cloudinary://...
-MERCADOPAGO_ACCESS_TOKEN=seu-token
+PIX_CHAVE=sua-chave-pix-aleatoria
+PIX_NOME_RECEBEDOR=NOME DA LOJA
+PIX_CIDADE=CIDADE DA LOJA
 RESEND_API_KEY=sua-chave
 EMAIL_DESTINATARIO=seu@email.com
 ```
