@@ -2,6 +2,7 @@ from django.shortcuts import render, redirect
 from django.contrib import messages
 from django.contrib.auth.hashers import make_password, check_password
 from .models import Cliente
+from .sessao import login_cliente_required
 
 def cadastro(request):
     if request.method == 'POST':
@@ -50,25 +51,18 @@ def login_view(request):
     return render(request, 'clientes/login.html')
 
 
+@login_cliente_required
 def minha_conta(request):
-    cliente_id = request.session.get('cliente_id')
-    if not cliente_id:
-        return redirect('clientes:login')
-
-    cliente = Cliente.objects.get(id=cliente_id)
-    return render(request, 'clientes/minha_conta.html', {'cliente': cliente})
+    return render(request, 'clientes/minha_conta.html', {'cliente': request.cliente})
 
 def logout_view(request):
     request.session.flush()
     messages.success(request, 'Você saiu da conta.')
     return redirect('/')
 
+@login_cliente_required
 def editar_conta(request):
-    cliente_id = request.session.get('cliente_id')
-    if not cliente_id:
-        return redirect('clientes:login')
-
-    cliente: Cliente = Cliente.objects.get(id=cliente_id)
+    cliente: Cliente = request.cliente
 
     if request.method == 'POST':
         nome = request.POST.get('nome', '').strip()

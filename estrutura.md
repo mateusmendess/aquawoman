@@ -58,16 +58,24 @@ E-mail ao cliente (exige domínio próprio), ambiente de homologação, app mobi
 ## 8. Decisões de porte e risco
 Staging: não por enquanto (reavaliar no lançamento). Monitoramento de erros: sim (pedido 12). Playwright: só nos fluxos de login, checkout, pagamento e permissões. LGPD: sim, básica (pedido 11).
 
-## 9. Estrutura de pastas
+## 9. Segurança: quem vê o quê
+- Quem está logado na loja é decidido num lugar só, `apps/clientes/sessao.py`: `cliente_da_sessao(request)` devolve o `Cliente` ou None e guarda em `request.cliente` (uma consulta por requisição). Conta apagada com a sessão aberta: sai da conta sem erro e o carrinho continua.
+- Toda tela de cliente usa `login_cliente_required` (mesmo arquivo): sem login, guarda a página em `next` e vai para o login; pedido do htmx recebe 200 vazio com `HX-Redirect` para o login. Exceção: `/geocodificar/` responde 401 em JSON.
+- Acesso por item: `/confirmacao/<id>/` e `/status/<id>/` filtram por `cliente=request.cliente`. Pedido de outro cliente, pedido sem cliente e número inexistente dão o mesmo 404, para não revelar se o pedido existe. `/meus-pedidos/` só lista os do dono.
+- Decisão (pedido 06): os números de pedido continuam sequenciais e não há link público com código aleatório (UUID). Toda tela de pedido exige login e dono; um link público seria uma porta a mais. O número na mensagem do WhatsApp continua.
+- Painel e `/admin/`: só contas staff do Django (`staff_member_required`); ser cliente logado não dá acesso.
+- Teste guardião (`tests/test_rotas_guardiao.py`): percorre todas as rotas e falha se alguma não estiver classificada como pública, de cliente ou de staff; as de cliente e de staff são testadas com quem não pode entrar.
+
+## 10. Estrutura de pastas
 ```
 aquawoman/
 ├── apps/
-│   ├── clientes/      # conta do cliente: cadastro, login, minha conta
+│   ├── clientes/      # conta do cliente: cadastro, login, minha conta; sessao.py (quem está logado e o login_cliente_required)
 │   ├── dashboard/     # painel da loja (staff)
 │   ├── pedidos/       # carrinho, checkout, pedidos, estoque e status; pix.py (copia e cola e QR), whatsapp.py (link e mensagem do pedido), endereco.py; comando wait_for_db
 │   └── produtos/      # catálogo, categorias, sitemap; consultas.py (busca, ordem, destaques da home, parecidos), context_processors.py (LOJA e categorias do menu); catalogo.py (carga), dados/ (CSV da carga); comando importar_catalogo; templatetags/visual.py (ícone provisório e nome curto por categoria) e loja.py (link do WhatsApp)
 ├── core/              # settings, urls, wsgi
-├── tests/             # testes do pytest (fumaça, configuração) e conftest
+├── tests/             # testes do pytest (fumaça, configuração, acesso por item, guardião de rotas) e conftest
 ├── templates/         # base.html, home e telas por app (com partials do HTMX)
 ├── static/            # vendor/leaflet (Leaflet 1.9.4 hospedado, com LICENSE), img (logo.png), js (main.js, busca.js, produto.js, produtos-lista.js, checkout.js, confirmacao.js, painel.js), fonts (Nunito woff2 própria + licença OFL), src/input.css (entrada do Tailwind: @font-face e componentes), css/tailwind.css (gerado; não editar)
 ├── tailwind.config.js # cores, cantos, sombra e fonte da loja; arquivos onde o Tailwind procura classes
