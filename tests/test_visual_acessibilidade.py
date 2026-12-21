@@ -162,8 +162,9 @@ def test_opcoes_do_checkout_sao_radios_de_verdade(client, produto, cliente_logad
     assert not any("aria-pressed" in a for _, a in tags)
 
 
-def test_mensagem_de_erro_fica_fixa_com_botao_de_fechar(client):
-    resposta = client.post("/login/", {"email": "ninguem@example.com", "senha": "x"})
+def test_mensagem_de_erro_fica_fixa_com_botao_de_fechar(client, cliente_logado):
+    # Carrinho vazio no checkout: erro por messages (o erro do login agora aparece dentro do cartão, ver test_conta_r4.py).
+    resposta = client.get("/checkout/", follow=True)
     tags = _tags(resposta.content.decode())
 
     mensagem = next(a for _, a in tags if "django-message" in a.get("class", "").split())

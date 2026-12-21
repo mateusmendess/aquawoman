@@ -1,51 +1,54 @@
 {% extends 'base.html' %}
-{% load static %}
 
-{% block title %}Minha Conta — Aquawoman{% endblock %}
+{% block title %}Minha conta — Aquawoman{% endblock %}
 
 {% block content %}
-<div style="max-width: 560px; width: 100%; margin: 0 auto; padding: 32px 16px;">
+<div class="mx-auto w-full max-w-5xl px-4 py-6 lg:grid lg:grid-cols-[240px_minmax(0,1fr)] lg:items-start lg:gap-6 lg:py-8">
+  {% include 'clientes/partials/menu_conta.html' with atual='dados' %}
 
-  <h1 class="text-2xl font-extrabold text-marinho mb-6"><span aria-hidden="true">👤</span> Minha Conta</h1>
+  <div class="mx-auto w-full min-w-0 max-w-xl lg:mx-0 lg:max-w-2xl">
+    <h1 class="mb-4 text-[22px] font-extrabold text-marinho">Minha conta</h1>
 
-  <div class="cartao p-8 mb-6 w-full">
-    <h2 class="text-sm font-extrabold text-marinho mb-4">Seus dados</h2>
-    <div class="space-y-3">
-      <div class="flex justify-between items-center py-2 border-b border-borda">
-        <span class="text-sm text-gray-600">Nome</span>
-        <span class="text-sm font-bold text-gray-900">{{ cliente.nome }}</span>
-      </div>
-      <div class="flex justify-between items-center py-2 border-b border-borda">
-        <span class="text-sm text-gray-600">Email</span>
-        <span class="text-sm font-bold text-gray-900 ml-2">{{ cliente.email }}</span>
-      </div>
-      <div class="flex justify-between items-center py-2 border-b border-borda">
-        <span class="text-sm text-gray-600">Telefone</span>
-        <span class="text-sm font-bold text-gray-900">{{ cliente.telefone|default:"Não informado" }}</span>
-      </div>
-      <div class="flex justify-between items-center py-2 border-b border-borda">
-        <span class="text-sm text-gray-600">Endereço</span>
-        <span class="text-sm font-bold text-gray-900 ml-2 text-right">{{ cliente.endereco|default:"Não informado" }}</span>
+    <div class="cartao mb-3 flex items-center gap-3 p-3.5">
+      <div class="avatar" aria-hidden="true">{{ iniciais }}</div>
+      <div class="min-w-0">
+        <p class="break-words text-[17px] font-extrabold leading-tight text-marinho">{{ cliente.nome }}</p>
+        <p class="break-all text-sm font-semibold text-gray-600">{{ cliente.email }}</p>
       </div>
     </div>
-  </div>
 
-  <div class="flex flex-col gap-2">
-    <a href="/meus-pedidos/" class="btn btn-primario w-full">
-      Ver meus pedidos
+    <a href="{% url 'pedidos:meus_pedidos' %}" class="atalho mb-3">
+      <span class="atalho-icone" aria-hidden="true"><i class="ti ti-package"></i></span>
+      <span class="flex-1 text-[15px] font-extrabold leading-tight text-marinho">Meus pedidos
+        <small class="mt-0.5 block text-xs font-semibold text-gray-600">{% if pedidos_em_andamento %}{{ pedidos_em_andamento }} em andamento{% else %}Ver seu histórico{% endif %}</small>
+      </span>
+      <i class="ti ti-chevron-right text-xl text-gray-600" aria-hidden="true"></i>
     </a>
-    <div class="flex gap-2">
-      <a href="{% url 'clientes:editar_conta' %}" class="btn btn-secundario flex-1">
-        Editar dados
-      </a>
-      <form method="post" action="{% url 'clientes:logout' %}" class="contents">
-        {% csrf_token %}
-        <button type="submit" class="btn btn-secundario flex-1">
-          Sair
-        </button>
-      </form>
-    </div>
-  </div>
 
+    <section aria-labelledby="titulo-dados" class="cartao mb-3 p-3.5">
+      <div class="mb-1 flex items-center justify-between gap-2">
+        <h2 id="titulo-dados" class="text-base font-extrabold text-marinho">Meus dados</h2>
+        <a href="{% url 'clientes:editar_conta' %}" class="link-acao"><i class="ti ti-pencil" aria-hidden="true"></i> Editar</a>
+      </div>
+      <div class="dado">
+        <i class="ti ti-phone" aria-hidden="true"></i>
+        <p class="min-w-0 flex-1 break-words text-sm font-bold leading-snug text-gray-900">{{ cliente.telefone|default:"Não informado" }}
+          <small class="block text-xs font-semibold text-gray-600">WhatsApp</small>
+        </p>
+      </div>
+      <div class="dado">
+        <i class="ti ti-map-pin" aria-hidden="true"></i>
+        <p class="min-w-0 flex-1 break-words text-sm font-bold leading-snug text-gray-900">{{ cliente.endereco|default:"Não informado" }}
+          <small class="block text-xs font-semibold text-gray-600">Endereço de entrega</small>
+        </p>
+      </div>
+    </section>
+
+    {# No computador o "Sair" fica no menu lateral. #}
+    <form method="post" action="{% url 'clientes:logout' %}" class="mt-1 lg:hidden">
+      {% csrf_token %}
+      <button type="submit" class="botao-sair"><i class="ti ti-logout" aria-hidden="true"></i> Sair da conta</button>
+    </form>
+  </div>
 </div>
 {% endblock %}

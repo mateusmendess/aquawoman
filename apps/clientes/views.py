@@ -10,7 +10,8 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
 
 # A mesma regra de telefone do checkout, para as duas telas nunca discordarem.
-from apps.pedidos.views import _telefone_valido
+from apps.pedidos.models import Pedido
+from apps.pedidos.views import STATUS_EM_ANDAMENTO, _telefone_valido
 
 from .limite import MENSAGEM_BLOQUEADO, apagar_velhas, bloqueado, limpar_falhas, registrar_falha
 from .models import Cliente, TentativaLogin
@@ -97,15 +98,13 @@ def login_view(request):
     email = _texto(request.POST, 'email').lower()
     apagar_velhas()
     if bloqueado(request, email, TentativaLogin.LOJA):
-        messages.error(request, MENSAGEM_BLOQUEADO)
-        return render(request, 'clientes/login.html', {'email': email})
+        return render(request, 'clientes/login.html', {'email': email, 'erro': MENSAGEM_BLOQUEADO})
 
     cliente = Cliente.objects.filter(email__iexact=email).first()
     senha_certa = check_password(request.POST.get('senha', ''), cliente.senha_hash if cliente else HASH_DE_MENTIRA)
     if cliente is None or not senha_certa:
         registrar_falha(request, email, TentativaLogin.LOJA)
-        messages.error(request, ERRO_LOGIN)
-        return render(request, 'clientes/login.html', {'email': email})
+        return render(request, 'clientes/login.html', {'email': email, 'erro': ERRO_LOGIN})
 
     limpar_falhas(email, TentativaLogin.LOJA)
     entrar_na_conta(request, cliente)
@@ -116,9 +115,23 @@ def login_view(request):
     return redirect(destino)
 
 
+def _iniciais(nome):
+    """Primeira letra do primeiro nome e da última palavra ("Ana Paula Ribeiro" = "AR"); nome de uma palavra, só uma letra."""
+    palavras = nome.split()
+    if not palavras:
+        return ''
+    return (palavras[0][0] + (palavras[-1][0] if len(palavras) > 1 else '')).upper()
+
+
 @login_cliente_required
 def minha_conta(request):
-    return render(request, 'clientes/minha_conta.html', {'cliente': request.cliente})
+    cliente = request.cliente
+    em_andamento = Pedido.objects.filter(cliente=cliente, status__in=STATUS_EM_ANDAMENTO).count()
+    return render(request, 'clientes/minha_conta.html', {
+        'cliente': cliente,
+        'iniciais': _iniciais(cliente.nome),
+        'pedidos_em_andamento': em_andamento,
+    })
 
 
 @require_POST

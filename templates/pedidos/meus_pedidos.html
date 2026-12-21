@@ -1,28 +1,50 @@
 {% extends 'base.html' %}
-{% load static %}
 
-{% block title %}Meus Pedidos — Aquawoman{% endblock %}
+{% block title %}Meus pedidos — Aquawoman{% endblock %}
 
 {% block content %}
-<div style="max-width: 560px; width: 100%; margin: 0 auto; padding: 32px 16px;">
+<div class="mx-auto w-full max-w-5xl px-4 py-6 lg:grid lg:grid-cols-[240px_minmax(0,1fr)] lg:items-start lg:gap-6 lg:py-8">
+  {% include 'clientes/partials/menu_conta.html' with atual='pedidos' %}
 
-  <h1 class="text-2xl font-extrabold text-marinho mb-6"><span aria-hidden="true">📦</span> Meus Pedidos</h1>
+  <div class="mx-auto w-full min-w-0 max-w-xl lg:mx-0 lg:max-w-none">
+    <h1 class="mb-3 text-[22px] font-extrabold text-marinho">Meus pedidos</h1>
 
-  {% if pedidos_com_steps %}
-    {% for item in pedidos_com_steps %}
-      {% with pedido=item.pedido progress_steps=item.progress_steps %}
-        {% include 'pedidos/partials/pedido_card.html' %}
-      {% endwith %}
-    {% endfor %}
-  {% else %}
-    <div class="cartao p-12 text-center">
-      <p class="text-4xl mb-3" aria-hidden="true">📦</p>
-      <p class="text-gray-600 text-sm mb-4">Você ainda não fez nenhum pedido.</p>
-      <a href="/produtos/" class="btn btn-primario">
-        Ver produtos
-      </a>
+    {% if sem_pedidos %}
+    <div class="cartao px-4 py-8 text-center">
+      <div class="icone-destaque icone-destaque-grande" aria-hidden="true"><i class="ti ti-package-off"></i></div>
+      <h2 class="mb-1 text-base font-extrabold text-marinho">Nenhum pedido ainda</h2>
+      <p class="mb-4 text-sm font-semibold text-gray-600">Quando você fizer um pedido, ele aparece aqui.</p>
+      <a href="{% url 'produtos:lista' %}" class="btn btn-primario">Ver produtos</a>
     </div>
-  {% endif %}
+    {% else %}
 
+      {% if em_andamento %}
+      <h2 class="mb-2 mt-1 px-0.5 text-xs font-extrabold uppercase tracking-wide text-gray-600">Em andamento</h2>
+      <div class="space-y-3">
+        {% for cartao in em_andamento %}{% include 'pedidos/partials/pedido_card.html' %}{% endfor %}
+      </div>
+      {% endif %}
+
+      {% if anteriores %}
+      <h2 class="mb-2 mt-5 px-0.5 text-xs font-extrabold uppercase tracking-wide text-gray-600">Anteriores</h2>
+      <div class="grid gap-3 lg:grid-cols-2">
+        {% for cartao in anteriores %}{% include 'pedidos/partials/pedido_card.html' %}{% endfor %}
+      </div>
+
+      {% if pagina.has_other_pages %}
+      <nav aria-label="Páginas dos pedidos anteriores" class="mt-4 flex items-center justify-between gap-3">
+        {% if pagina.has_previous %}
+        <a href="?pagina={{ pagina.previous_page_number }}" rel="prev" class="btn btn-secundario"><i class="ti ti-chevron-left" aria-hidden="true"></i> Anteriores</a>
+        {% else %}<span></span>{% endif %}
+        <span class="text-sm font-bold text-gray-600">Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}</span>
+        {% if pagina.has_next %}
+        <a href="?pagina={{ pagina.next_page_number }}" rel="next" class="btn btn-secundario">Próximos <i class="ti ti-chevron-right" aria-hidden="true"></i></a>
+        {% else %}<span></span>{% endif %}
+      </nav>
+      {% endif %}
+      {% endif %}
+
+    {% endif %}
+  </div>
 </div>
 {% endblock %}

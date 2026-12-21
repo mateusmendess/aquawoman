@@ -35,7 +35,7 @@ def test_home_usa_o_css_compilado_e_nao_o_cdn(client):
     [
         ".bg-primary{",
         ".bg-marinho{",
-        ".ring-ciano{",
+        ".text-marinho{",  # títulos e preços (era .ring-ciano, que saiu do cartão de pedido no R4)
         ".opcao:has(input:checked)",  # CSS próprio do checkout
         r".text-\[\#1A3FAA\]{",  # classe do contador do carrinho, montada em Python
     ],

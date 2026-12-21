@@ -1,0 +1,9 @@
+{# Menu lateral da conta (só no computador, lg). `atual` = 'dados' ou 'pedidos': o item da página atual leva aria-current="page". #}
+<nav aria-label="Minha conta" class="menu-conta hidden lg:block">
+  <a href="{% url 'clientes:minha_conta' %}" class="menu-conta-item"{% if atual == 'dados' %} aria-current="page"{% endif %}><i class="ti ti-user" aria-hidden="true"></i>Meus dados</a>
+  <a href="{% url 'pedidos:meus_pedidos' %}" class="menu-conta-item"{% if atual == 'pedidos' %} aria-current="page"{% endif %}><i class="ti ti-package" aria-hidden="true"></i>Meus pedidos</a>
+  <form method="post" action="{% url 'clientes:logout' %}">
+    {% csrf_token %}
+    <button type="submit" class="menu-conta-item menu-conta-sair"><i class="ti ti-logout" aria-hidden="true"></i>Sair</button>
+  </form>
+</nav>
