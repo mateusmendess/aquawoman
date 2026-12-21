@@ -150,6 +150,15 @@ STORAGES = {
     },
 }
 
+# O navegador manda só o domínio (nunca o caminho da página) para outros sites. O padrão do Django, "same-origin",
+# não manda nada, e a chave do Google Maps presa ao domínio recusaria o mapa.
+SECURE_REFERRER_POLICY = 'strict-origin-when-cross-origin'
+
+# Google Maps (pedido R3c). Faltando uma delas, o endereço é digitado sem mapa.
+# A do navegador só desenha o mapa e aparece na página; a do servidor nunca sai do Django.
+GOOGLE_MAPS_CHAVE_NAVEGADOR = os.getenv('GOOGLE_MAPS_CHAVE_NAVEGADOR', '').strip()
+GOOGLE_MAPS_CHAVE_SERVIDOR = os.getenv('GOOGLE_MAPS_CHAVE_SERVIDOR', '').strip()
+
 # Dados da loja num lugar só (pedido R2). Os templates leem por {{ LOJA.x }} (context processor
 # apps/produtos/context_processors.py); nenhum telefone nem link de WhatsApp fica escrito à mão.
 LOJA = {
@@ -158,7 +167,9 @@ LOJA = {
     'telefone_exibicao': '(94) 98400-0463',
     'endereco_retirada': 'Av. dos Ipês, nº 4 — Parauapebas',
     'cidade': 'Parauapebas',
-    # Ponto da loja: mapa do checkout e link "Como chegar".
+    # True: endereço de outra cidade é recusado. False: é aceito, com o aviso de combinar a entrega.
+    'entrega_so_na_cidade': True,
+    # Ponto da loja: centro do mapa de endereço, preferência da busca e link "Como chegar".
     'latitude': -6.066532,
     'longitude': -49.866094,
     # "Pix agora" (pedido R3a). Sem as três variáveis a opção não aparece no checkout.

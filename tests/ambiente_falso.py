@@ -11,6 +11,9 @@ os.environ.setdefault("SECRET_KEY", "chave-falsa-so-para-testes")
 os.environ["PIX_CHAVE"] = ""
 os.environ["PIX_NOME_RECEBEDOR"] = ""
 os.environ["PIX_CIDADE"] = ""
+# Google Maps vazio: sem chave, o endereço é digitado sem mapa. Cada teste liga com a fixture google_ligado.
+os.environ["GOOGLE_MAPS_CHAVE_NAVEGADOR"] = ""
+os.environ["GOOGLE_MAPS_CHAVE_SERVIDOR"] = ""
 os.environ.setdefault("RESEND_API_KEY", "chave-falsa-resend")
 os.environ.setdefault("CLOUDINARY_CLOUD_NAME", "nome-falso")
 os.environ.setdefault("CLOUDINARY_API_KEY", "chave-falsa-cloudinary")

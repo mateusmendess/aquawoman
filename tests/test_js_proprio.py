@@ -18,7 +18,7 @@ from apps.produtos.models import Categoria, Produto
 RAIZ = Path(__file__).resolve().parent.parent
 TEMPLATES = sorted((RAIZ / "templates").rglob("*.html"))
 JS = RAIZ / "static" / "js"
-ARQUIVOS_JS = ["main.js", "busca.js", "produto.js", "produtos-lista.js", "checkout.js", "confirmacao.js", "painel.js"]
+ARQUIVOS_JS = ["main.js", "busca.js", "produto.js", "produtos-lista.js", "checkout.js", "endereco.js", "confirmacao.js", "painel.js"]
 
 # <script> sem src (a não ser o <script type="application/json"> do json_script).
 SCRIPT_INLINE = re.compile(r"<script\b(?![^>]*\bsrc\s*=)(?![^>]*type\s*=\s*[\"']application/json[\"'])", re.I)
@@ -79,7 +79,7 @@ def test_main_js_nao_tem_o_setAtivo_morto_e_define_o_csrf():
 
 def test_nenhum_js_depende_de_funcao_chamada_pelo_html():
     # Os arquivos de página não definem função global: tudo fica dentro de uma função anônima.
-    for nome in ["busca.js", "produto.js", "produtos-lista.js", "checkout.js", "confirmacao.js", "painel.js"]:
+    for nome in ["busca.js", "produto.js", "produtos-lista.js", "checkout.js", "endereco.js", "confirmacao.js", "painel.js"]:
         texto = (JS / nome).read_text(encoding="utf-8")
         assert not re.search(r"^(?:function|var|let|const)\s", texto, flags=re.M), nome
 
@@ -127,11 +127,11 @@ PAGINAS = [
     ("produtos-categoria", lambda a: reverse("produtos:lista") + "?categoria=categoria-1", ["main.js", "busca.js", "produtos-lista.js"]),
     ("produto", lambda a: reverse("produtos:detalhe", args=["produto-1"]), ["main.js", "busca.js", "produto.js"]),
     ("carrinho", lambda a: reverse("pedidos:carrinho"), ["main.js", "busca.js"]),
-    ("checkout", lambda a: reverse("pedidos:checkout"), ["main.js", "checkout.js"]),
+    ("checkout", lambda a: reverse("pedidos:checkout"), ["main.js", "checkout.js", "endereco.js"]),
     ("login", lambda a: reverse("clientes:login"), ["main.js", "busca.js", "conta.js"]),
     ("cadastro", lambda a: reverse("clientes:cadastro"), ["main.js", "busca.js", "conta.js"]),
     ("minha-conta", lambda a: reverse("clientes:minha_conta"), ["main.js", "busca.js"]),
-    ("editar-conta", lambda a: reverse("clientes:editar_conta"), ["main.js", "busca.js", "conta.js"]),
+    ("editar-conta", lambda a: reverse("clientes:editar_conta"), ["main.js", "busca.js", "conta.js", "endereco.js"]),
     ("meus-pedidos", lambda a: reverse("pedidos:meus_pedidos"), ["main.js", "busca.js"]),
     ("confirmacao", lambda a: reverse("pedidos:confirmacao", args=[a["pedido"].id]), ["main.js", "busca.js", "confirmacao.js"]),
     ("painel", lambda a: reverse("dashboard:home"), ["main.js", "painel.js"]),
@@ -178,6 +178,7 @@ def test_botoes_do_html_usam_data_acao_que_existe_no_js(client, ambiente):
     """Todo data-acao do HTML tem uma ação com o mesmo nome no .js da página (e vice-versa)."""
     por_pagina = {
         "checkout": (reverse("pedidos:checkout"), "checkout.js"),
+        "editar-conta": (reverse("clientes:editar_conta"), "conta.js"),
         "painel": (reverse("dashboard:home"), "painel.js"),
         "produtos": (reverse("produtos:lista"), "produtos-lista.js"),
         "home": (reverse("produtos:home"), "main.js"),
@@ -188,6 +189,8 @@ def test_botoes_do_html_usam_data_acao_que_existe_no_js(client, ambiente):
         usadas = set(re.findall(r'data-acao="([\w-]+)"', html))
         assert usadas, nome
         js = (JS / arquivo).read_text(encoding="utf-8")
+        if 'id="endereco"' in html:  # componente de endereço: tem o próprio arquivo
+            js += (JS / "endereco.js").read_text(encoding="utf-8")
         # main.js (menu) vale em todas as páginas; o do menu aparece em todas.
         main = (JS / "main.js").read_text(encoding="utf-8")
         for acao in usadas:

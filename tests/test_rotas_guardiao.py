@@ -49,7 +49,9 @@ DE_CLIENTE = {
     "confirmacao/<int:pedido_id>/",
     "meus-pedidos/",
     "status/<int:pedido_id>/",
-    "geocodificar/",
+    "endereco/sugestoes/",
+    "endereco/lugar/",
+    "endereco/ponto/",
     "minha-conta/",
     "editar-conta/",
 }

@@ -1,4 +1,8 @@
 <div id="{{ id }}" class="alerta alerta-aviso mt-2 {% if not mostrar %}hidden{% endif %}">
   <i class="ti ti-alert-triangle" aria-hidden="true"></i>
+  {% if LOJA.entrega_so_na_cidade %}
+  <span>Ainda não entregamos neste local. Entregamos só em {{ LOJA.cidade }}. Troque o endereço ou escolha retirar na loja.</span>
+  {% else %}
   <span>Entregamos só em {{ LOJA.cidade }}. Você pode finalizar e a loja combina com você pelo WhatsApp.</span>
+  {% endif %}
 </div>
