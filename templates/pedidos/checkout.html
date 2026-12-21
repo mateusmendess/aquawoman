@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% load static l10n %}
+{% load static %}
 
 {% block title %}Finalizar pedido — Aquawoman{% endblock %}
 
@@ -8,8 +8,6 @@
 {% block barra_categorias %}{% endblock %}
 {% block js_busca %}{% endblock %}
 {% block botao_zap %}{% endblock %}
-
-{% block extra_head %}<link rel="stylesheet" href="{% static 'vendor/leaflet/leaflet.css' %}">{% endblock %}
 
 {% block content %}
 {# Um formulário só, com 3 seções. Sem JavaScript as 3 aparecem juntas; o checkout.js mostra uma por vez. #}
@@ -26,14 +24,8 @@
   <div class="lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start lg:gap-6">
 
     <form method="POST" action="{% url 'pedidos:checkout' %}" id="form-checkout" novalidate
-      data-etapa="{{ etapa_inicial }}" data-total="{{ total|stringformat:'s' }}" data-cidade="{{ LOJA.cidade }}"
-      data-loja-lat="{{ LOJA.latitude|unlocalize }}" data-loja-lng="{{ LOJA.longitude|unlocalize }}"
-      data-ponto-salvo-lat="{{ ponto_salvo_latitude }}" data-ponto-salvo-lng="{{ ponto_salvo_longitude }}"
-      data-url-busca="{% url 'pedidos:geocodificar' %}">
+      data-etapa="{{ etapa_inicial }}" data-total="{{ total|stringformat:'s' }}" data-cidade="{{ LOJA.cidade }}">
       {% csrf_token %}
-      {# Ponto opcional do mapa: preenchido pelo checkout.js (ou pelo ponto do endereço salvo). #}
-      <input type="hidden" name="latitude" id="campo-latitude" value="{{ valores.latitude }}">
-      <input type="hidden" name="longitude" id="campo-longitude" value="{{ valores.longitude }}">
 
       {% if erros %}
       <div id="resumo-erros" role="alert" tabindex="-1" class="alerta alerta-erro mt-4">
@@ -67,45 +59,25 @@
           </label>
         </div>
         <p id="erro-recebimento" class="texto-erro {% if not erros.recebimento %}hidden{% endif %}">{{ erros.recebimento }}</p>
-        {# Leitor de tela: "Local marcado no mapa", "Ponto removido" e os erros do mapa. #}
-        <p id="aviso-mapa" class="sr-only" role="status" aria-live="polite"></p>
 
         <div id="box-entrega" class="mt-4">
+          {# O erro do ponto e o da escolha ficam fora do que o JavaScript esconde. #}
+          <p id="campo-ponto" tabindex="-1" class="texto-erro my-2 {% if not erros.ponto %}hidden{% endif %}">{{ erros.ponto }}</p>
+          {% if valores.usar_endereco_salvo %}
+          {% include 'partials/endereco.html' with c=endereco_componente lugar='checkout' escolha='salvo' %}
+          {% elif valores.rua or valores.numero or valores.bairro %}
+          {% include 'partials/endereco.html' with c=endereco_componente lugar='checkout' escolha='novo' %}
+          {% else %}
+          {% include 'partials/endereco.html' with c=endereco_componente lugar='checkout' escolha='' %}
+          {% endif %}
+          <p id="erro-endereco" class="texto-erro {% if not erros.endereco %}hidden{% endif %}">{{ erros.endereco }}</p>
           {% if endereco_salvo %}
-          <div id="endereco-salvo" class="{% if not valores.usar_endereco_salvo %}hidden{% endif %}">
-            <p class="rotulo">Entregar em</p>
-            <div class="flex items-start gap-2.5 rounded-2xl border-2 border-primary bg-[#f4f7ff] px-3 py-2">
-              <i class="ti ti-map-pin mt-2.5 text-xl text-primary" aria-hidden="true"></i>
-              <p id="texto-endereco-salvo" class="min-w-0 flex-1 break-words py-2.5 text-sm font-bold text-marinho">{{ endereco_salvo }}</p>
-              <a href="{% url 'pedidos:checkout' %}?trocar=1" class="link-acao shrink-0" data-acao="trocar-endereco">Trocar<span class="sr-only"> endereço</span></a>
-            </div>
-            <input type="hidden" name="usar_endereco_salvo" id="usar-endereco-salvo" value="1" {% if not valores.usar_endereco_salvo %}disabled{% endif %}>
+          <div class="js-salvo {% if not valores.usar_endereco_salvo %}hidden{% endif %}">
             {% include 'pedidos/partials/checkout_aviso_cidade.html' with id='aviso-cidade-salvo' mostrar=endereco_salvo_fora LOJA=LOJA only %}
           </div>
           {% endif %}
-
-          {# O erro do ponto fica fora do que o JavaScript esconde. #}
-          <p id="campo-ponto" tabindex="-1" class="texto-erro my-2 {% if not erros.ponto %}hidden{% endif %}">{{ erros.ponto }}</p>
-
-          <div class="bloco-endereco mt-3">
-          <h3 id="titulo-endereco" class="mb-2 text-base font-extrabold text-marinho lg:col-span-2 {% if valores.usar_endereco_salvo %}hidden{% endif %}">Endereço de entrega</h3>
-          <div id="endereco-novo" class="{% if valores.usar_endereco_salvo %}hidden{% endif %}">
-            <div class="js-mapa mb-3 hidden">
-              <button type="button" id="btn-localizar" class="btn btn-secundario" data-acao="usar-localizacao"><i class="ti ti-current-location" aria-hidden="true"></i> Usar minha localização</button>
-              <p class="dica-mapa mt-1.5">Só usamos o ponto para a entrega. Você pode digitar o endereço em vez disso.</p>
-              <p id="procurando-local" class="alerta alerta-info mt-2 hidden"><i class="ti ti-current-location" aria-hidden="true"></i><span>Procurando sua localização…</span></p>
-              <p id="erro-localizacao" class="alerta alerta-erro mt-2 hidden"><i class="ti ti-alert-circle" aria-hidden="true"></i><span></span></p>
-            </div>
-            {% include 'pedidos/partials/checkout_campo.html' with nome='rua' rotulo='Rua' valor=valores.rua erro=erros.rua limite=120 exemplo='Ex.: Rua das Flores' auto='address-line1' obrigatorio=True only %}
-            <div class="grid grid-cols-2 gap-2">
-              {% include 'pedidos/partials/checkout_campo.html' with nome='numero' rotulo='Número' valor=valores.numero erro=erros.numero limite=10 exemplo='120 ou s/n' obrigatorio=True only %}
-              {% include 'pedidos/partials/checkout_campo.html' with nome='bairro' rotulo='Bairro' valor=valores.bairro erro=erros.bairro limite=80 exemplo='Centro' auto='address-level3' obrigatorio=True only %}
-            </div>
-            {% include 'pedidos/partials/checkout_campo.html' with nome='referencia' rotulo='Ponto de referência (opcional)' valor=valores.referencia erro=erros.referencia limite=120 exemplo='Perto da praça' only %}
-            {% include 'pedidos/partials/checkout_campo.html' with nome='cidade' rotulo='Cidade' valor=valores.cidade erro=erros.cidade limite=60 auto='address-level2' obrigatorio=True only %}
+          <div class="js-novo {% if valores.usar_endereco_salvo %}hidden{% endif %}">
             {% include 'pedidos/partials/checkout_aviso_cidade.html' with id='aviso-cidade' mostrar=cidade_fora LOJA=LOJA only %}
-          </div>
-          {% include 'pedidos/partials/checkout_mapa.html' %}
           </div>
 
           <div id="salvar-bloco" class="{% if valores.usar_endereco_salvo %}hidden{% endif %}">
@@ -113,16 +85,12 @@
               <input type="checkbox" name="salvar_endereco" value="1" id="campo-salvar_endereco" class="h-5 w-5 accent-primary" {% if valores.salvar_endereco %}checked{% endif %}>
               Salvar este endereço na minha conta
             </label>
-            {% if endereco_salvo %}
-            <button type="button" class="js-so link-acao hidden" data-acao="usar-endereco-salvo"><i class="ti ti-arrow-left" aria-hidden="true"></i> Usar o endereço salvo</button>
-            {% endif %}
           </div>
         </div>
 
         <div id="box-retirada" class="cartao mt-4 p-4 text-sm text-gray-600">
           <p class="font-extrabold text-marinho">Para retirar na loja</p>
           <p id="endereco-loja">{{ LOJA.endereco_retirada }}</p>
-          <div id="mapa-loja" class="js-mapa mapa mapa-baixo mt-2 hidden" role="region" aria-label="Mapa com a localização da loja"></div>
           <a href="{{ link_como_chegar }}" target="_blank" rel="noopener" class="btn btn-primario mt-2.5 w-full"><i class="ti ti-brand-google-maps" aria-hidden="true"></i> Como chegar<span class="sr-only"> (abre o Google Maps)</span></a>
         </div>
 
@@ -222,6 +190,6 @@
 {% endblock %}
 
 {% block extra_js %}
-<script src="{% static 'vendor/leaflet/leaflet.js' %}" defer></script>
 <script src="{% static 'js/checkout.js' %}" defer></script>
+<script src="{% static 'js/endereco.js' %}" defer></script>
 {% endblock %}

@@ -1,10 +1,8 @@
-"""Carrinho novo, mapa de entrega, /geocodificar/ endurecida e Leaflet hospedado (pedido R3b)."""
+"""Carrinho novo, ponto de entrega e Leaflet hospedado (pedido R3b). A busca de endereço está em test_endereco_google_r3c.py."""
 import base64
 import hashlib
-import io
 import json
 import re
-import urllib.error
 from decimal import Decimal
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
@@ -24,7 +22,7 @@ pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("estaticos_simples"
 RAIZ = Path(__file__).resolve().parent.parent
 SALVO = "Rua Salva, 10 — Centro, Parauapebas"
 NOVO = "Rua Nova, 5 — Centro, Parauapebas"
-ERRO_PONTO = "O ponto marcado no mapa não é válido. Marque de novo ou remova o ponto."
+ERRO_PONTO = "O ponto marcado no mapa não é válido. Escolha o endereço de novo."
 PONTO_DA_CONTA = (Decimal("-6.100000"), Decimal("-49.900000"))
 PONTO_ENVIADO = {"latitude": "-6.070000", "longitude": "-49.870000"}
 
@@ -193,10 +191,9 @@ def _confere_leaflet(html, script_da_pagina):
     assert html.index("/static/vendor/leaflet/leaflet.js") < html.index(f"/static/js/{script_da_pagina}")
 
 
-def test_leaflet_so_no_checkout_e_no_painel_na_ordem_certa(client, comprar, produto, admin_user):
+def test_leaflet_so_no_painel_na_ordem_certa(client, cliente, produto, admin_user):
     _carrinho(client, **{f"p{produto.id}": 1})
-    _confere_leaflet(client.get("/checkout/").content.decode(), "checkout.js")
-    for caminho in ("/", "/produtos/", "/carrinho/", "/meus-pedidos/"):
+    for caminho in ("/", "/produtos/", "/carrinho/", "/meus-pedidos/", "/checkout/", "/editar-conta/"):
         assert "leaflet" not in client.get(caminho).content.decode(), caminho
     client.force_login(admin_user)
     _confere_leaflet(client.get("/painel/").content.decode(), "painel.js")
@@ -389,96 +386,6 @@ def test_sem_ponto_nada_muda_na_mensagem_nem_no_email(client, cliente, produto, 
     assert "Localização" not in texto and "maps" not in texto
     views.enviar_email_pedido(pedido)
     assert "Localização" not in emails[0]["html"] and "maps" not in emails[0]["html"]
-
-
-# --- /geocodificar/ ----------------------------------------------------------------------------------
-
-@pytest.fixture
-def servico(monkeypatch):
-    """Dublê do Nominatim: os testes nunca chamam a internet."""
-    class Dubble:
-        resposta = b'[{"lat": "-6.07", "lon": "-49.87", "display_name": "Texto do servico"}]'
-        erro = None
-
-        def __init__(self):
-            self.chamadas = []
-
-        def __call__(self, pedido, timeout=None):
-            self.chamadas.append((pedido, timeout))
-            if self.erro:
-                raise self.erro
-            return io.BytesIO(self.resposta)
-
-    dubble = Dubble()
-    monkeypatch.setattr(views.urllib.request, "urlopen", dubble)
-    return dubble
-
-
-def _buscar(client, q="Rua Exemplo, 1, Centro, Parauapebas"):
-    return client.get("/geocodificar/", {"q": q})
-
-
-def test_geocodificar_sem_login_401_sem_chamar_o_servico(client, servico):
-    resposta = _buscar(client)
-    assert resposta.status_code == 401 and resposta.json()["erro"]
-    assert servico.chamadas == []
-
-
-@pytest.mark.parametrize("q, status", [("ab", 400), ("  a  ", 400), ("x" * 201, 400), ("abc", 200), ("x" * 200, 200)])
-def test_geocodificar_tamanho_da_busca(client, cliente, servico, q, status):
-    assert _buscar(client, q).status_code == status
-    assert len(servico.chamadas) == (status == 200)
-
-
-def test_geocodificar_devolve_so_lat_e_lng_e_chama_o_servico_do_jeito_certo(client, cliente, servico):
-    resposta = _buscar(client, "Rua A & B, 1")
-    assert resposta.json() == {"lat": -6.07, "lng": -49.87}
-    pedido, timeout = servico.chamadas[0]
-    url = urlparse(pedido.full_url)
-    assert (url.scheme, url.netloc, url.path) == ("https", "nominatim.openstreetmap.org", "/search")
-    assert parse_qs(url.query) == {"format": ["json"], "q": ["Rua A & B, 1"], "limit": ["1"], "countrycodes": ["br"]}
-    assert timeout == 5
-    assert pedido.get_header("User-agent") == "Aquawoman/1.0"
-
-
-def test_geocodificar_sem_resultado_devolve_lista_vazia(client, cliente, servico):
-    servico.resposta = b"[]"
-    resposta = _buscar(client)
-    assert (resposta.status_code, resposta.json()) == (200, [])
-
-
-@pytest.mark.parametrize("erro, corpo", [
-    (urllib.error.URLError("segredo interno"), None), (TimeoutError("segredo interno"), None),
-    (urllib.error.HTTPError("u", 500, "segredo interno", {}, None), None), (RuntimeError("segredo interno"), None),
-    (None, b"<html>segredo interno</html>"), (None, b'{"error": "segredo interno"}'),
-    (None, b'[{"lat": "nan", "lon": "1"}]'), (None, b'[{"nada": "segredo interno"}]'),
-])
-def test_geocodificar_falha_do_servico_vira_502_sem_vazar(client, cliente, servico, caplog, erro, corpo):
-    servico.erro = erro
-    if corpo:
-        servico.resposta = corpo
-    resposta = _buscar(client, "Rua Muito Particular, 77")
-    assert resposta.status_code == 502
-    assert resposta.json() == {"erro": "O serviço de mapas não respondeu."}
-    assert "segredo" not in caplog.text and "Particular" not in caplog.text
-
-
-def test_geocodificar_limite_de_10_por_minuto_por_sessao(client, cliente, servico, monkeypatch):
-    agora = [1000.0]
-    monkeypatch.setattr(views.time, "time", lambda: agora[0])
-    assert [_buscar(client).status_code for _ in range(10)] == [200] * 10
-    resposta = _buscar(client)
-    assert resposta.status_code == 429 and resposta.json()["erro"]
-    assert len(servico.chamadas) == 10
-    agora[0] += 59
-    assert _buscar(client).status_code == 429
-    agora[0] += 2
-    assert _buscar(client).status_code == 200
-
-
-def test_geocodificar_so_get(client, cliente, servico):
-    assert client.post("/geocodificar/", {"q": "Rua Exemplo"}).status_code == 405
-    assert servico.chamadas == []
 
 
 # --- /salvar-localizacao/ saiu ------------------------------------------------------------------------

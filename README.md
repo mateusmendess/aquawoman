@@ -43,7 +43,7 @@
 - Três etapas (Entrega, Pagamento, Revisar), com dados do cliente preenchidos automaticamente; funciona também sem JavaScript
 - Opção de entrega em casa ou retirada na loja
 - Endereço em campos separados, com opção de salvar na conta
-- Mapa opcional para conferir o local da entrega ("Usar minha localização", "Achar no mapa" e pino que se arrasta)
+- Endereço com sugestões ao digitar e mapa do Google com o pino no centro (também em Editar dados); sem mapa, o endereço é só digitado
 - Opções de pagamento: Pix agora (QR Code e "copia e cola" com o valor), ou Pix, cartão e dinheiro (com troco) na entrega
 - Pedido gravado na hora e mensagem pronta para enviar à loja pelo WhatsApp
 
@@ -70,7 +70,8 @@
 - **Pix sem intermediário** — BR Code estático gerado pelo próprio site, com QR Code (segno)
 - **Resend** — emails transacionais (Railway bloqueia SMTP)
 - **Cloudinary** — armazenamento de imagens dos produtos
-- **Nominatim / OpenStreetMap** — geocodificação e mapas
+- **Google Maps** — busca de endereço e mapa da entrega
+- **OpenStreetMap** — mapa do painel
 - **OSRM** — cálculo de rota e tempo de entrega
 
 ---
@@ -82,7 +83,7 @@
 | Backend | Python, Django 6.0 |
 | Banco de dados | SQLite (local) / PostgreSQL (produção) |
 | Frontend | Tailwind CSS, HTMX, JavaScript |
-| Mapas | Leaflet.js, OpenStreetMap, Nominatim, OSRM |
+| Mapas | Google Maps (endereço de entrega); Leaflet.js, OpenStreetMap e OSRM (painel) |
 | Pagamentos | Pix (BR Code estático, QR com segno) |
 | Email | Resend |
 | Imagens | Cloudinary |
@@ -138,7 +139,8 @@ aquawoman/
 ├── static/
 │   ├── css/
 │   ├── img/
-│   │   └── logo.png
+│   │   ├── logo.png
+│   │   └── google-maps.svg     # atribuição oficial do Google
 │   ├── vendor/
 │   │   └── leaflet/            # Leaflet 1.9.4 hospedado (BSD-2)
 │   └── js/
@@ -147,6 +149,7 @@ aquawoman/
 │       ├── produto.js
 │       ├── produtos-lista.js
 │       ├── checkout.js
+│       ├── endereco.js
 │       └── painel.js
 ├── staticfiles/                # Arquivos estáticos coletados (produção)
 ├── templates/
@@ -157,10 +160,9 @@ aquawoman/
 │   │   └── minha_conta.html
 │   ├── dashboard/
 │   │   └── home.html
-│   ├── partials/
+│   ├── partials/               # busca, faixa de categorias, endereco.html
 │   ├── pedidos/
 │   │   ├── partials/
-│   │   │   ├── checkout_mapa.html
 │   │   │   ├── itens_carrinho.html
 │   │   │   └── pedido_card.html
 │   │   ├── carrinho.html
@@ -230,6 +232,8 @@ CLOUDINARY_URL=cloudinary://...
 PIX_CHAVE=sua-chave-pix-aleatoria
 PIX_NOME_RECEBEDOR=NOME DA LOJA
 PIX_CIDADE=CIDADE DA LOJA
+GOOGLE_MAPS_CHAVE_NAVEGADOR=sua-chave-do-mapa
+GOOGLE_MAPS_CHAVE_SERVIDOR=sua-chave-da-busca
 RESEND_API_KEY=sua-chave
 EMAIL_DESTINATARIO=seu@email.com
 ```

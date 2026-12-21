@@ -366,6 +366,8 @@ def test_cadastro_grava_limpo(client):
 
 # --- editar conta ------------------------------------------------------------------------------------------
 
+ENDERECO_NOVO = {"rua": "Rua Nova", "numero": "1", "bairro": "Centro", "cidade": "Parauapebas"}
+
 @pytest.mark.parametrize("dados, campo", [
     ({"senha_atual": "errada", "senha_nova": OUTRA_SENHA}, "senha_atual"),
     ({"telefone": "123"}, "telefone"),
@@ -375,9 +377,9 @@ def test_editar_conta_com_erro_nao_muda_nada(client, cliente, dados, campo):
     _login(client)
     antes = Cliente.objects.values().get()
     sessao_antes = dict(client.session)
-    resposta = client.post("/editar-conta/", {"nome": "Outro Nome", "endereco": "Rua Nova, 1", **dados})
+    resposta = client.post("/editar-conta/", {"nome": "Outro Nome", **ENDERECO_NOVO, **dados})
     html = resposta.content.decode()
-    assert f'id="erro-{campo}" class="texto-erro"' in html and "Rua Nova, 1" in html
+    assert f'id="erro-{campo}" class="texto-erro"' in html and 'value="Rua Nova"' in html
     assert Cliente.objects.values().get() == antes
     assert dict(client.session) == sessao_antes
     assert "</i> Pessoa</a>" in html and "</i> Outro</a>" not in html
@@ -385,9 +387,11 @@ def test_editar_conta_com_erro_nao_muda_nada(client, cliente, dados, campo):
 
 def test_editar_conta_salva_e_muda_o_cabecalho(client, cliente):
     _login(client)
-    client.post("/editar-conta/", {"nome": "Outro Nome", "telefone": "", "endereco": "Rua Nova, 1"})
+    client.post("/editar-conta/", {"nome": "Outro Nome", "telefone": "", **ENDERECO_NOVO})
     cliente.refresh_from_db()
-    assert (cliente.nome, cliente.telefone, cliente.endereco) == ("Outro Nome", "94900000000", "Rua Nova, 1")
+    assert (cliente.nome, cliente.telefone, cliente.endereco) == (
+        "Outro Nome", "94900000000", "Rua Nova, 1 — Centro, Parauapebas"
+    )
     assert client.session["cliente_nome"] == "Outro" and _logado(client)
 
 
@@ -457,8 +461,8 @@ NOMES = [
 
 
 @pytest.mark.parametrize("debug, esperado", [
-    ("False", [("HTTP_X_FORWARDED_PROTO", "https"), True, True, True, 86400, False, False, "same-origin"]),
-    ("True", [None, False, False, False, 0, False, False, "same-origin"]),
+    ("False", [("HTTP_X_FORWARDED_PROTO", "https"), True, True, True, 86400, False, False, "strict-origin-when-cross-origin"]),
+    ("True", [None, False, False, False, 0, False, False, "strict-origin-when-cross-origin"]),
 ])
 def test_https_ligado_so_em_producao(debug, esperado):
     codigo = f"from django.conf import settings as s; print([getattr(s, n) for n in {NOMES}])"

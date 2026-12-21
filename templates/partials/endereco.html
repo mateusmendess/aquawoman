@@ -1,0 +1,145 @@
+{% load static l10n %}
+{# Componente de endereço (pedido R3c): cartão com o resumo + painel de busca, mapa e detalhes. #}
+{# Usado no checkout e em Editar dados, com static/js/endereco.js. Recebe `c` (contexto_endereco em apps/pedidos/views.py), #}
+{# `escolha` ("salvo", "novo", "removido" ou vazio) e `lugar` ("checkout" ou "conta"). #}
+{# Sem JavaScript o painel aparece aberto na página, só com os campos para digitar. #}
+<div id="endereco" data-escolha="{{ escolha }}" data-lugar="{{ lugar }}" data-chave="{{ c.chave }}" data-com-erro="{% if c.com_erro %}1{% endif %}"
+  data-cidade="{{ LOJA.cidade }}" data-so-na-cidade="{% if LOJA.entrega_so_na_cidade %}1{% endif %}"
+  data-loja-lat="{{ LOJA.latitude|unlocalize }}" data-loja-lng="{{ LOJA.longitude|unlocalize }}"
+  data-salvo-principal="{{ c.salvo.principal }}" data-salvo-local="{{ c.salvo.local }}" data-salvo-referencia="{{ c.salvo.referencia }}"
+  data-ponto-salvo-lat="{{ c.salvo_latitude }}" data-ponto-salvo-lng="{{ c.salvo_longitude }}"
+  data-url-sugestoes="{% url 'pedidos:endereco_sugestoes' %}" data-url-lugar="{% url 'pedidos:endereco_lugar' %}" data-url-ponto="{% url 'pedidos:endereco_ponto' %}">
+  <input type="hidden" name="latitude" id="campo-latitude" value="{{ c.valores.latitude }}" autocomplete="off">
+  <input type="hidden" name="longitude" id="campo-longitude" value="{{ c.valores.longitude }}" autocomplete="off">
+
+  <div id="campo-endereco" tabindex="-1" class="cartao p-3.5 outline-none">
+    <div class="flex items-center justify-between gap-2">
+      <h2 class="text-base font-extrabold text-marinho">{% if lugar == 'conta' %}Endereço de entrega{% else %}Entregar em{% endif %}</h2>
+      {% if lugar == 'conta' %}
+      <button type="button" id="end-trocar" class="link-acao hidden" data-acao="end-abrir"><i class="ti ti-pencil" aria-hidden="true"></i> Alterar<span class="sr-only"> endereço</span></button>
+      {% else %}
+      <a href="{% url 'pedidos:checkout' %}?trocar=1" id="end-trocar" class="link-acao {% if escolha != 'salvo' %}hidden{% endif %}" data-acao="end-abrir"><i class="ti ti-pencil" aria-hidden="true"></i> Trocar<span class="sr-only"> endereço</span></a>
+      {% endif %}
+    </div>
+    <div id="end-mini" class="end-mini hidden"></div>
+    <div id="end-resumo" class="flex items-start gap-2.5 {% if not c.salvo or escolha != 'salvo' %}hidden{% endif %}">
+      <i class="ti ti-map-pin mt-0.5 text-[22px] text-primary" aria-hidden="true"></i>
+      <p class="min-w-0 flex-1 break-words text-sm font-extrabold leading-snug text-marinho">
+        <span id="end-linha-principal">{{ c.salvo.principal }}</span>
+        <span id="end-linha-local" class="block text-xs font-semibold text-gray-600">{{ c.salvo.local }}</span>
+        <span id="end-linha-referencia" class="block text-xs font-semibold text-gray-600">{% if c.salvo.referencia %}Ref.: {{ c.salvo.referencia }}{% endif %}</span>
+      </p>
+    </div>
+    <div id="end-vazio" class="hidden">
+      <p id="end-texto-vazio" class="mb-2 text-sm font-semibold text-gray-600"></p>
+      <button type="button" class="btn btn-primario w-full" data-acao="end-abrir"><i class="ti ti-map-pin" aria-hidden="true"></i> Informar endereço</button>
+      <button type="button" id="end-desfazer" class="link-acao hidden" data-acao="end-desfazer"><i class="ti ti-arrow-back-up" aria-hidden="true"></i> Manter o endereço que estava</button>
+    </div>
+    {% if lugar == 'conta' %}
+    <div id="end-remover" class="hidden">
+      <button type="button" class="link-acao !text-red-700" data-acao="end-remover"><i class="ti ti-trash" aria-hidden="true"></i> Remover endereço</button>
+      <p class="text-xs font-semibold text-gray-600">Ao remover, o ponto no mapa também é apagado.</p>
+    </div>
+    {% if c.salvo %}
+    <label class="js-end-sem flex min-h-[44px] cursor-pointer items-center gap-2 text-sm font-bold text-marinho" for="campo-remover_endereco">
+      <input type="checkbox" name="remover_endereco" value="1" id="campo-remover_endereco" class="h-5 w-5 accent-primary" autocomplete="off" {% if escolha == 'removido' %}checked{% endif %}>
+      Remover o endereço e o ponto no mapa
+    </label>
+    {% endif %}
+    {% elif c.salvo %}
+    <input type="hidden" name="usar_endereco_salvo" id="usar-endereco-salvo" value="1" autocomplete="off" {% if escolha != 'salvo' %}disabled{% endif %}>
+    {% endif %}
+  </div>
+
+  <dialog id="end-painel" class="end-painel" aria-labelledby="end-titulo" data-tela="detalhes" data-modo="sem-mapa" {% if lugar == 'conta' or escolha != 'salvo' %}open{% endif %}>
+    <p id="end-anuncio" class="sr-only" role="status" aria-live="polite"></p>
+    <div class="js-end end-topo hidden">
+      <button type="button" class="end-redondo" data-acao="end-voltar" aria-label="Voltar"><i class="ti ti-arrow-left" aria-hidden="true"></i></button>
+      <h2 id="end-titulo" tabindex="-1" class="end-titulo">Endereço de entrega</h2>
+      <button type="button" id="end-pilula" class="end-pilula" data-acao="end-buscar-outro"><i class="ti ti-search" aria-hidden="true"></i><span id="end-pilula-texto">Buscar endereço</span></button>
+    </div>
+
+    <div class="end-corpo">
+      <div class="end-coluna">
+        <div class="js-end end-busca hidden">
+          <label for="end-busca" class="sr-only">Rua e número, ou bairro</label>
+          <div class="relative">
+            <i class="ti ti-search pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-xl text-gray-600" aria-hidden="true"></i>
+            <input type="text" id="end-busca" class="campo !px-11" placeholder="Rua e número, ou bairro" maxlength="200" autocomplete="off" enterkeyhint="search"
+              role="combobox" aria-expanded="false" aria-controls="end-lista" aria-autocomplete="list">
+            <button type="button" id="end-limpar" class="end-limpar hidden" data-acao="end-limpar" aria-label="Limpar a busca"><i class="ti ti-x" aria-hidden="true"></i></button>
+          </div>
+          <div id="end-sugestoes" class="end-sugestoes hidden">
+            <ul id="end-lista" role="listbox" aria-label="Sugestões de endereço"></ul>
+            {# Atribuição exigida pelo Google: logotipo oficial, sem alterar, com 16 a 19 px de altura. #}
+            <p class="end-atribuicao">Sugestões do <img src="{% static 'img/google-maps.svg' %}" alt="Google Maps" class="h-[18px] w-auto"></p>
+          </div>
+          <p id="end-sem-resultado" class="alerta alerta-info mt-2.5 hidden"><i class="ti ti-info-circle" aria-hidden="true"></i><span>Nenhum endereço encontrado. Confira o que digitou ou toque em “Não achei meu endereço”.</span></p>
+          <p id="end-procurando" class="alerta alerta-info mt-2.5 hidden"><i class="ti ti-loader-2" aria-hidden="true"></i><span></span></p>
+          <p id="end-erro-local" class="alerta alerta-erro mt-2.5 hidden"><i class="ti ti-alert-circle" aria-hidden="true"></i><span></span></p>
+          <button type="button" class="end-usar" data-acao="end-localizacao"><span class="atalho-icone"><i class="ti ti-current-location" aria-hidden="true"></i></span> Usar minha localização atual</button>
+          {% if c.salvo %}
+          <div class="end-conta">
+            <p class="end-secao">Endereço da sua conta</p>
+            <button type="button" class="end-opcao" data-acao="end-usar-salvo"><i class="ti ti-home-2" aria-hidden="true"></i><span class="min-w-0 break-words"><b>{{ c.salvo.principal }}</b><small>{{ c.salvo.local }}</small></span></button>
+          </div>
+          {% endif %}
+        </div>
+
+        <p id="end-aviso-manual" class="js-end alerta alerta-info end-so-manual hidden"><i class="ti ti-info-circle" aria-hidden="true"></i><span>Aqui o endereço é o que você digitar. O pino só mostra onde fica a sua casa.</span></p>
+        <p id="end-aviso-sem-mapa" class="js-end alerta alerta-aviso end-so-sem-mapa hidden"><i class="ti ti-alert-triangle" aria-hidden="true"></i><span>A busca e o mapa estão indisponíveis agora. Digite o endereço: a loja confirma a entrega com você pelo WhatsApp.</span></p>
+
+        <div class="end-campos">
+          <div class="cartao p-3.5 pb-1">
+            {% include 'pedidos/partials/checkout_campo.html' with nome='rua' rotulo='Rua' valor=c.valores.rua erro=c.erros.rua limite=120 exemplo='Ex.: Rua das Flores' auto='address-line1' aria_obrigatorio=True only %}
+            <div class="lg:grid lg:grid-cols-2 lg:gap-2.5">
+              {% include 'pedidos/partials/checkout_campo.html' with nome='bairro' rotulo='Bairro' valor=c.valores.bairro erro=c.erros.bairro limite=80 exemplo='Centro' auto='address-level3' aria_obrigatorio=True only %}
+              {% include 'pedidos/partials/checkout_campo.html' with nome='cidade' rotulo='Cidade' valor=c.valores.cidade erro=c.erros.cidade limite=60 auto='address-level2' aria_obrigatorio=True travado=LOJA.entrega_so_na_cidade only %}
+            </div>
+            <div class="grid grid-cols-2 gap-2.5">
+              {% include 'pedidos/partials/checkout_campo.html' with nome='numero' rotulo='Número' valor=c.valores.numero erro=c.erros.numero limite=10 exemplo='120 ou s/n' aria_obrigatorio=True only %}
+              {% include 'pedidos/partials/checkout_campo.html' with nome='complemento' rotulo='Complemento' opcional=True valor=c.valores.complemento erro=c.erros.complemento limite=60 exemplo='Apto, bloco' auto='address-line2' only %}
+            </div>
+            <label class="js-end -mt-2 mb-1 flex hidden min-h-[44px] cursor-pointer items-center gap-2 text-sm font-bold text-marinho" for="end-sem-numero">
+              <input type="checkbox" id="end-sem-numero" class="h-5 w-5 accent-primary" autocomplete="off"> Endereço sem número
+            </label>
+            {% include 'pedidos/partials/checkout_campo.html' with nome='referencia' rotulo='Ponto de referência' opcional=True valor=c.valores.referencia erro=c.erros.referencia limite=120 exemplo='Ao lado da padaria' only %}
+          </div>
+          <div class="js-end mt-3 hidden">
+            <button type="button" id="end-marcar" class="btn btn-secundario mb-2.5 w-full" data-acao="end-ajustar"><i class="ti ti-map-2" aria-hidden="true"></i> Marcar no mapa</button>
+            <button type="button" id="end-salvar" class="btn btn-primario w-full" data-acao="end-salvar">Salvar endereço</button>
+            <p id="end-ajuda-salvar" class="mt-2 text-center text-xs font-semibold text-gray-600"></p>
+          </div>
+        </div>
+
+        <button type="button" id="end-nao-achei" class="js-end end-nao-achei hidden" data-acao="end-nao-achei"><i class="ti ti-map-pin-question" aria-hidden="true"></i> Não achei meu endereço</button>
+        <button type="button" id="end-voltar-busca" class="js-end end-nao-achei hidden" data-acao="end-buscar-outro"><i class="ti ti-search" aria-hidden="true"></i> Buscar meu endereço</button>
+      </div>
+
+      <div class="js-end end-area hidden">
+        <div id="end-lugar-do-mapa" class="end-mapa">
+          {# Este quadro muda de lugar (cartão, tela do mapa, miniatura): é sempre o mesmo mapa, carregado uma vez só. #}
+          <div id="end-quadro" class="end-quadro">
+            <div id="end-google" class="h-full w-full"></div>
+            <span class="end-sombra" aria-hidden="true"></span>
+            <svg class="end-pino" viewBox="0 0 40 52" width="40" height="52" aria-hidden="true" focusable="false"><path d="M20 1C9.5 1 1 9.4 1 19.8 1 33 20 51 20 51S39 33 39 19.8C39 9.4 30.5 1 20 1Z" fill="#1A3FAA" stroke="#fff" stroke-width="2"/><circle cx="20" cy="19.5" r="7" fill="#fff"/></svg>
+          </div>
+          <p id="end-bolha" class="end-bolha">Arraste o mapa para colocar o pino na porta da sua casa</p>
+          <button type="button" class="end-redondo end-gps" data-acao="end-localizacao" aria-label="Usar minha localização atual"><i class="ti ti-current-location" aria-hidden="true"></i></button>
+        </div>
+        <button type="button" id="end-ajustar" class="link-acao end-ajustar" data-acao="end-ajustar"><i class="ti ti-map-2" aria-hidden="true"></i> Ajustar no mapa</button>
+        <div id="end-folha" class="end-folha" tabindex="-1">
+          <p class="sr-only">Pelo teclado: com o foco no mapa, as setas movem o mapa e o pino continua no centro.</p>
+          <p id="end-carregando" class="end-carregando"><i class="ti ti-loader-2" aria-hidden="true"></i> Buscando o endereço…</p>
+          <div id="end-achado" class="end-achado"><i class="ti ti-map-pin" aria-hidden="true"></i><p class="min-w-0 break-words"><b id="end-achado-rua"></b><small id="end-achado-local"></small></p></div>
+          <p id="end-fora" class="alerta alerta-erro end-fora"><i class="ti ti-map-pin-off" aria-hidden="true"></i><span>Ainda não entregamos neste local. Entregamos só em {{ LOJA.cidade }}.</span></p>
+          <p id="end-dica" class="end-dica"><i class="ti ti-hand-move" aria-hidden="true"></i><span></span></p>
+          <button type="button" id="end-confirmar" class="btn btn-primario end-confirmar" data-acao="end-confirmar">Confirmar localização</button>
+          {% if lugar == 'checkout' %}
+          <button type="button" class="btn btn-secundario end-retirar" data-acao="end-retirar"><i class="ti ti-building-store" aria-hidden="true"></i> Retirar na loja</button>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </dialog>
+</div>

@@ -34,20 +34,18 @@
           <p id="ajuda-email" class="mt-1 text-xs font-semibold text-gray-600">O e-mail não pode ser alterado.</p>
         </div>
 
-        <div class="mb-4">
+        <div>
           <label for="id_telefone" class="rotulo">WhatsApp</label>
           <input type="text" name="telefone" id="id_telefone" autocomplete="tel" inputmode="tel"{% if erros.telefone %} aria-invalid="true" aria-describedby="erro-telefone"{% endif %}
             class="campo{% if erros.telefone %} campo-erro{% endif %}"
             value="{{ valores.telefone }}">
           {% if erros.telefone %}<p id="erro-telefone" class="texto-erro" role="alert">{{ erros.telefone }}</p>{% endif %}
         </div>
+      </div>
 
-        <div>
-          <label for="id_endereco" class="rotulo">Endereço de entrega</label>
-          <textarea name="endereco" id="id_endereco" rows="3" autocomplete="street-address"
-            class="campo"
-            placeholder="Rua, número, bairro, cidade">{{ valores.endereco }}</textarea>
-        </div>
+      <div class="mb-3">
+        {% if erros.ponto %}<p id="campo-ponto" class="texto-erro mb-2" role="alert">{{ erros.ponto }}</p>{% endif %}
+        {% include 'partials/endereco.html' with c=endereco_componente lugar='conta' escolha=escolha_endereco %}
       </div>
 
       <section aria-labelledby="titulo-senha" class="cartao mb-4 p-4">
@@ -88,4 +86,5 @@
 </div>
 {% endblock %}
 
-{% block extra_js %}<script src="{% static 'js/conta.js' %}" defer></script>{% endblock %}
+{% block extra_js %}<script src="{% static 'js/conta.js' %}" defer></script>
+<script src="{% static 'js/endereco.js' %}" defer></script>{% endblock %}

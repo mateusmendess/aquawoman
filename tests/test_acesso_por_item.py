@@ -184,7 +184,7 @@ def test_conta_apagada_na_busca_do_mapa_da_401(client, conta_apagada, produto, m
     def nao_pode(*args, **kwargs):
         raise AssertionError("não pode chamar o serviço de mapas")
     monkeypatch.setattr("urllib.request.urlopen", nao_pode)
-    resposta = client.get("/geocodificar/", {"q": "Rua Exemplo"})
+    resposta = client.get("/endereco/ponto/", {"lat": "-6.07", "lng": "-49.87"})
     assert resposta.status_code == 401 and resposta.json()["erro"]
     _saiu_da_conta_com_o_carrinho(client, produto)
 

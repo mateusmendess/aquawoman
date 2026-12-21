@@ -6,11 +6,13 @@ from django.contrib import messages
 from django.core.paginator import Paginator
 from django.db import transaction
 from django.db.models import Prefetch
+from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_POST
 from apps.produtos.models import Produto
 from .carrinho import Carrinho
 from .estoque import EstoqueInsuficiente, reservar
-from .endereco import fora_da_cidade, montar_endereco
+from . import google_maps
+from .endereco import fora_da_cidade, linhas_do_endereco, montar_endereco, outra_cidade
 from .models import Pedido, ItemPedido, rotulo_pagamento
 from .pix import codigo_do_pedido, pix_configurado, qr_svg
 from .whatsapp import link_do_mapa, link_whatsapp, mensagem_whatsapp
@@ -20,14 +22,13 @@ from django.utils.html import escape
 from apps.clientes.models import Cliente
 from apps.clientes.sessao import cliente_da_sessao, login_cliente_required
 from django.http import JsonResponse
-import urllib.request
-import urllib.parse
+from functools import wraps
 import json
 import logging
-import math
 import re
 import threading
 import time
+import uuid
 import resend
 
 logger = logging.getLogger(__name__)
@@ -190,13 +191,13 @@ OPCOES_PAGAMENTO = [
     ('pix', 'qrcode', 'Paga quando receber', 'Você faz o Pix ao receber.'),
 ]
 OBSERVACAO_MAXIMA = 300
-LIMITES_ENDERECO = {'rua': 120, 'numero': 10, 'bairro': 80, 'referencia': 120, 'cidade': 60}
+LIMITES_ENDERECO = {'rua': 120, 'numero': 10, 'complemento': 60, 'bairro': 80, 'referencia': 120, 'cidade': 60}
 ETAPA_DO_CAMPO = {'pagamento': 2, 'troco_para': 3, 'observacao': 3}  # os demais são da etapa 1
 
 # Ponto do mapa: caixa grande em volta do Brasil, só para barrar lixo. Nunca decide preço, estoque ou cidade.
 LIMITES_LATITUDE = (Decimal('-34'), Decimal('6'))
 LIMITES_LONGITUDE = (Decimal('-74'), Decimal('-28'))
-ERRO_PONTO = 'O ponto marcado no mapa não é válido. Marque de novo ou remova o ponto.'
+ERRO_PONTO = 'O ponto marcado no mapa não é válido. Escolha o endereço de novo.'
 _COORDENADA = re.compile(r'-?[0-9]{1,3}(\.[0-9]{1,20})?')
 
 
@@ -257,12 +258,79 @@ def _valores_iniciais(cliente):
         'telefone': cliente.telefone,
         'recebimento': 'entrega',
         'usar_endereco_salvo': usar_salvo,
-        'rua': '', 'numero': '', 'bairro': '', 'referencia': '',
+        'rua': '', 'numero': '', 'complemento': '', 'bairro': '', 'referencia': '',
         'cidade': settings.LOJA['cidade'],
         'salvar_endereco': True,
         'pagamento': _formas_aceitas()[0],
         'troco_para': '',
         'observacao': '',
+    }
+
+
+def ler_endereco_novo(post):
+    """Endereço que vem do componente (checkout e Editar dados): devolve (valores, dados, erros).
+
+    `valores` volta para a tela como foi digitado; `dados` é {endereco, latitude, longitude} para gravar."""
+    erros = {}
+    valores = {campo: _linha(post, campo) for campo in (*LIMITES_ENDERECO, 'latitude', 'longitude')}
+    faltando = {
+        'rua': 'Informe a rua.',
+        'numero': 'Informe o número (ou "s/n").',
+        'bairro': 'Informe o bairro.',
+        'cidade': 'Informe a cidade.',
+    }
+    for campo, limite in LIMITES_ENDERECO.items():
+        # Só pontuação também conta como vazio.
+        if campo in faltando and not re.search(r'\w', valores[campo]):
+            erros[campo] = faltando[campo]
+        elif len(valores[campo]) > limite:
+            erros[campo] = f'Use no máximo {limite} caracteres.'
+    endereco = montar_endereco(
+        valores['rua'], valores['numero'], valores['bairro'], valores['cidade'], valores['referencia'],
+        valores['complemento'],
+    )
+    if 'cidade' not in erros and not entrega_no_endereco(endereco):
+        erros['cidade'] = erro_fora_da_cidade()
+    latitude, longitude, erro_do_ponto = _ler_ponto(valores)
+    if erro_do_ponto:
+        erros['ponto'] = erro_do_ponto
+    return valores, {'endereco': endereco, 'latitude': latitude, 'longitude': longitude}, erros
+
+
+def _ler_ponto(valores):
+    """(latitude, longitude, erro). O ponto é opcional: vazio não é erro."""
+    if not (valores['latitude'] or valores['longitude']):
+        return None, None, ''
+    latitude = _ler_coordenada(valores['latitude'], LIMITES_LATITUDE)
+    longitude = _ler_coordenada(valores['longitude'], LIMITES_LONGITUDE)
+    if latitude is None or longitude is None:
+        return None, None, ERRO_PONTO
+    return latitude, longitude, ''
+
+
+def entrega_no_endereco(endereco):
+    """False se a loja só entrega na cidade dela (settings.LOJA) e o endereço é de outra."""
+    return not (settings.LOJA['entrega_so_na_cidade'] and fora_da_cidade(endereco))
+
+
+def erro_fora_da_cidade():
+    return f"Ainda não entregamos neste local. Entregamos só em {settings.LOJA['cidade']}."
+
+
+def contexto_endereco(cliente, valores, erros):
+    """O que o componente de endereço (templates/partials/endereco.html) precisa para se desenhar."""
+    salvo = cliente.endereco.strip()
+    latitude, longitude = _ponto_da_conta(cliente) if salvo else ('', '')
+    tem_mapa = settings.GOOGLE_MAPS_CHAVE_NAVEGADOR and settings.GOOGLE_MAPS_CHAVE_SERVIDOR
+    return {
+        # Só a chave do navegador. Sem as duas não há mapa nem busca: a tela já nasce no modo "digitar".
+        'chave': settings.GOOGLE_MAPS_CHAVE_NAVEGADOR if tem_mapa else '',
+        'salvo': linhas_do_endereco(salvo) if salvo else None,
+        'salvo_latitude': latitude,
+        'salvo_longitude': longitude,
+        'valores': valores,
+        'erros': erros,
+        'com_erro': any(campo in erros for campo in (*LIMITES_ENDERECO, 'ponto')),
     }
 
 
@@ -285,37 +353,23 @@ def _validar_checkout(post, cliente, total):
 
     endereco = ''
     endereco_novo = False
+    latitude = longitude = None  # na retirada os campos do ponto são ignorados
     if valores['recebimento'] == 'retirada':
         endereco = 'Retirada na loja'
     elif valores['recebimento'] != 'entrega':
         erros['recebimento'] = 'Escolha entre entrega em casa e retirada na loja.'
     elif valores['usar_endereco_salvo']:
         endereco = salvo  # relido da conta: texto de endereço que venha no POST é ignorado
+        if not entrega_no_endereco(salvo):
+            erros['endereco'] = erro_fora_da_cidade()
+        latitude, longitude, erro_do_ponto = _ler_ponto(valores)
+        if erro_do_ponto:
+            erros['ponto'] = erro_do_ponto
     else:
-        faltando = {
-            'rua': 'Informe a rua.',
-            'numero': 'Informe o número (ou "s/n").',
-            'bairro': 'Informe o bairro.',
-            'cidade': 'Informe a cidade.',
-        }
-        for campo, limite in LIMITES_ENDERECO.items():
-            # Só pontuação também conta como vazio.
-            if campo in faltando and not re.search(r'\w', valores[campo]):
-                erros[campo] = faltando[campo]
-            elif len(valores[campo]) > limite:
-                erros[campo] = f'Use no máximo {limite} caracteres.'
         endereco_novo = True
-        endereco = montar_endereco(
-            valores['rua'], valores['numero'], valores['bairro'], valores['cidade'], valores['referencia']
-        )
-
-    # Ponto opcional, só na entrega (na retirada os campos são ignorados).
-    latitude = longitude = None
-    if valores['recebimento'] == 'entrega' and (valores['latitude'] or valores['longitude']):
-        latitude = _ler_coordenada(valores['latitude'], LIMITES_LATITUDE)
-        longitude = _ler_coordenada(valores['longitude'], LIMITES_LONGITUDE)
-        if latitude is None or longitude is None:
-            erros['ponto'] = ERRO_PONTO
+        _, novo, erros_do_endereco = ler_endereco_novo(post)
+        endereco, latitude, longitude = novo['endereco'], novo['latitude'], novo['longitude']
+        erros.update(erros_do_endereco)
 
     max_nome = Pedido._meta.get_field('nome').max_length
     max_telefone = Pedido._meta.get_field('telefone').max_length
@@ -361,8 +415,6 @@ def _render_checkout(request, carrinho, cliente, valores, erros=None):
     erros = erros or {}
     formas = _formas_aceitas()
     endereco_salvo = cliente.endereco.strip()
-    cidade_digitada = montar_endereco('Rua', '1', 'Bairro', valores['cidade'])
-    ponto_salvo = _ponto_da_conta(cliente)
     return render(request, 'pedidos/checkout.html', {
         'carrinho': carrinho,
         'total': carrinho.total(),
@@ -371,12 +423,11 @@ def _render_checkout(request, carrinho, cliente, valores, erros=None):
         'erros': erros,
         'etapa_inicial': min((ETAPA_DO_CAMPO.get(campo, 1) for campo in erros), default=1),
         'endereco_salvo': endereco_salvo,
-        'ponto_salvo_latitude': ponto_salvo[0],
-        'ponto_salvo_longitude': ponto_salvo[1],
+        'endereco_componente': contexto_endereco(cliente, valores, erros),
         'link_como_chegar': 'https://www.google.com/maps/dir//'
                             f"{settings.LOJA['latitude']},{settings.LOJA['longitude']}",
         'endereco_salvo_fora': fora_da_cidade(endereco_salvo),
-        'cidade_fora': fora_da_cidade(cidade_digitada),
+        'cidade_fora': bool(valores['cidade']) and outra_cidade(valores['cidade']),
         'opcoes_pagamento': [
             {
                 'valor': valor, 'icone': icone, 'detalhe': detalhe, 'revisao': revisao,
@@ -571,42 +622,78 @@ def pedido_status(request, pedido_id):
     pedido = get_object_or_404(_com_itens(Pedido.objects), id=pedido_id, cliente=request.cliente)
     return render(request, 'pedidos/partials/pedido_card.html', {'cartao': _cartao(pedido)})
 
-BUSCAS_POR_MINUTO = 10
+# Endereço pelo Google Maps (pedido R3c). O navegador nunca fala com o Google sobre endereços: pede a estas rotas.
+JANELA_DO_ENDERECO = 600  # segundos
 TAMANHO_DA_BUSCA = (3, 200)
+_ID_DO_LUGAR = re.compile(r'[A-Za-z0-9_-]{1,300}')
 
 
-@require_GET
-def geocodificar(request):
-    """Endereço digitado -> ponto, pelo Nominatim. Só para cliente logado, com limite por sessão.
+def _rota_de_endereco(limite):
+    """Só GET e cliente logado (401); no máximo `limite` chamadas ao Google por sessão a cada 10 minutos (429).
 
-    Devolve {"lat": .., "lng": ..} ou [] (não achou); nunca o JSON do serviço nem o texto de um erro."""
-    if cliente_da_sessao(request) is None:
-        return JsonResponse({'erro': 'Entre na sua conta para buscar no mapa.'}, status=401)
+    A view devolve a função que chama o Google, ou None se os parâmetros não servem (400). Falha do Google ou
+    falta de chave vira 503 com `sem_mapa`: a tela passa a aceitar o endereço só digitado."""
+    def decorador(view):
+        @require_GET
+        @never_cache
+        @wraps(view)
+        def wrapper(request):
+            if cliente_da_sessao(request) is None:
+                return JsonResponse({'erro': 'Entre na sua conta para buscar o endereço.'}, status=401)
+            consulta = view(request)
+            if consulta is None:
+                return JsonResponse({'erro': 'Busca inválida.'}, status=400)
 
-    q = ' '.join(request.GET.get('q', '').replace('\x00', '').split())
-    if not TAMANHO_DA_BUSCA[0] <= len(q) <= TAMANHO_DA_BUSCA[1]:
-        return JsonResponse({'erro': 'Endereço curto ou longo demais para buscar.'}, status=400)
+            if settings.GOOGLE_MAPS_CHAVE_SERVIDOR:
+                chave, agora = f'limite_{view.__name__}', time.time()
+                recentes = [hora for hora in request.session.get(chave, []) if agora - hora < JANELA_DO_ENDERECO]
+                if len(recentes) >= limite:
+                    return JsonResponse({'erro': 'Muitas buscas seguidas. Espere alguns minutos.'}, status=429)
+                request.session[chave] = recentes + [agora]
+            try:
+                return JsonResponse(consulta(), safe=False)
+            except google_maps.ErroGoogle as erro:
+                # Só o tipo e o código: endereço, coordenadas, id e chave nunca vão para o log.
+                logger.warning('%s: falha no Google Maps (%s, HTTP %s)', view.__name__, erro.tipo, erro.http)
+                return JsonResponse({'erro': 'A busca e o mapa estão indisponíveis agora.', 'sem_mapa': True}, status=503)
+        return wrapper
+    return decorador
 
-    agora = time.time()
-    recentes = [hora for hora in request.session.get('buscas_mapa', []) if agora - hora < 60]
-    if len(recentes) >= BUSCAS_POR_MINUTO:
-        return JsonResponse({'erro': 'Muitas buscas seguidas. Espere um minuto.'}, status=429)
-    request.session['buscas_mapa'] = recentes + [agora]
 
-    parametros = urllib.parse.urlencode({'format': 'json', 'q': q, 'limit': 1, 'countrycodes': 'br'})
-    pedido_http = urllib.request.Request(
-        f'https://nominatim.openstreetmap.org/search?{parametros}', headers={'User-Agent': 'Aquawoman/1.0'}
-    )
+def _sessao_de_busca(request):
+    """Token (UUID) que o navegador cria a cada busca; None se não for um UUID."""
     try:
-        with urllib.request.urlopen(pedido_http, timeout=5) as resposta:
-            achados = json.loads(resposta.read())
-        if not achados:
-            return JsonResponse([], safe=False)
-        lat, lng = float(achados[0]['lat']), float(achados[0]['lon'])
-        if not (math.isfinite(lat) and math.isfinite(lng)):
-            raise ValueError('coordenada inválida')
-    except Exception as erro:  # rede, tempo esgotado ou resposta estranha: nunca vira 500
-        # Só o tipo do erro: o texto poderia conter o endereço buscado (dado pessoal).
-        logger.warning('geocodificar: falha no serviço de mapas (%s)', type(erro).__name__)
-        return JsonResponse({'erro': 'O serviço de mapas não respondeu.'}, status=502)
-    return JsonResponse({'lat': lat, 'lng': lng})
+        return str(uuid.UUID(request.GET.get('sessao', '')))
+    except ValueError:
+        return None
+
+
+@_rota_de_endereco(limite=60)
+def endereco_sugestoes(request):
+    q, sessao = _linha(request.GET, 'q'), _sessao_de_busca(request)
+    if sessao is None or not TAMANHO_DA_BUSCA[0] <= len(q) <= TAMANHO_DA_BUSCA[1]:
+        return None
+    return lambda: google_maps.sugestoes(q, sessao)
+
+
+@_rota_de_endereco(limite=20)
+def endereco_lugar(request):
+    id_do_lugar, sessao = request.GET.get('id', ''), _sessao_de_busca(request)
+    if sessao is None or not _ID_DO_LUGAR.fullmatch(id_do_lugar):
+        return None
+    return lambda: google_maps.lugar(id_do_lugar, sessao)
+
+
+@_rota_de_endereco(limite=40)
+def endereco_ponto(request):
+    latitude = _ler_coordenada(request.GET.get('lat', ''), LIMITES_LATITUDE)
+    longitude = _ler_coordenada(request.GET.get('lng', ''), LIMITES_LONGITUDE)
+    if latitude is None or longitude is None:
+        return None
+
+    def consulta():
+        achado = google_maps.endereco_do_ponto(latitude, longitude)
+        # Sem cidade na resposta não dá para afirmar que é fora: a compra segue.
+        fora = settings.LOJA['entrega_so_na_cidade'] and bool(achado['cidade']) and outra_cidade(achado['cidade'])
+        return {**achado, 'fora_da_area': fora}
+    return consulta

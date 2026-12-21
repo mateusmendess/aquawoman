@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.hashers import check_password, make_password
@@ -11,7 +12,9 @@ from django.views.decorators.http import require_POST
 
 # A mesma regra de telefone do checkout, para as duas telas nunca discordarem.
 from apps.pedidos.models import Pedido
-from apps.pedidos.views import STATUS_EM_ANDAMENTO, _telefone_valido
+from apps.pedidos.views import (
+    LIMITES_ENDERECO, STATUS_EM_ANDAMENTO, _telefone_valido, contexto_endereco, ler_endereco_novo,
+)
 
 from .limite import MENSAGEM_BLOQUEADO, apagar_velhas, bloqueado, limpar_falhas, registrar_falha
 from .models import Cliente, TentativaLogin
@@ -141,13 +144,25 @@ def logout_view(request):
     return redirect('/')
 
 
+def _render_editar(request, cliente, valores, erros=None, endereco=None, escolha=None):
+    """`endereco`: campos do componente como foram digitados; `escolha`: o que ele mostra (salvo, novo ou removido)."""
+    erros = erros or {}
+    em_branco = {campo: '' for campo in (*LIMITES_ENDERECO, 'latitude', 'longitude')}
+    endereco = endereco or {**em_branco, 'cidade': settings.LOJA['cidade']}
+    return render(request, 'clientes/editar_conta.html', {
+        'cliente': cliente, 'valores': valores, 'erros': erros,
+        'endereco_componente': contexto_endereco(cliente, endereco, erros),
+        'escolha_endereco': escolha or ('salvo' if cliente.endereco.strip() else ''),
+    })
+
+
 @login_cliente_required
 def editar_conta(request):
     cliente: Cliente = request.cliente
     if request.method != 'POST':
-        return render(request, 'clientes/editar_conta.html', {'cliente': cliente, 'valores': cliente})
+        return _render_editar(request, cliente, cliente)
 
-    valores = {campo: _texto(request.POST, campo) for campo in ('nome', 'telefone', 'endereco')}
+    valores = {campo: _texto(request.POST, campo) for campo in ('nome', 'telefone')}
     senha_nova = request.POST.get('senha_nova', '')
 
     erros = _validar_dados(valores['nome'], valores['telefone'])
@@ -158,13 +173,23 @@ def editar_conta(request):
             erro_senha = _erro_da_senha(senha_nova, valores['nome'], cliente.email)
             if erro_senha:
                 erros['senha_nova'] = erro_senha
+
+    # Endereço: remover, trocar (algum campo preenchido) ou, sem nada disso, deixar como está.
+    escolha, digitado, novo = None, None, {}
+    if 'remover_endereco' in request.POST:
+        escolha, novo = 'removido', {'endereco': '', 'latitude': None, 'longitude': None}
+    elif any(_texto(request.POST, campo) for campo in ('rua', 'numero', 'bairro')):
+        escolha = 'novo'
+        digitado, novo, erros_do_endereco = ler_endereco_novo(request.POST)
+        erros.update(erros_do_endereco)
     if erros:
-        return render(request, 'clientes/editar_conta.html', {'cliente': cliente, 'valores': valores, 'erros': erros})
+        return _render_editar(request, cliente, valores, erros, digitado, escolha)
 
     cliente.nome = valores['nome']
     cliente.telefone = valores['telefone'] or cliente.telefone  # vazio mantém o que já estava
-    cliente.endereco = valores['endereco']
-    campos = ['nome', 'telefone', 'endereco']
+    campos = ['nome', 'telefone', *novo]
+    for campo, valor in novo.items():  # o texto e o ponto mudam sempre juntos
+        setattr(cliente, campo, valor)
     if senha_nova:
         cliente.senha_hash = make_password(senha_nova)
         campos.append('senha_hash')

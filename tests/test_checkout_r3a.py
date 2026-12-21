@@ -236,9 +236,10 @@ def test_usar_endereco_salvo_sem_ter_um_exige_os_campos(comprar, cliente_logado)
 
 
 @pytest.mark.parametrize("campo, limite", [
-    ("rua", 120), ("numero", 10), ("bairro", 80), ("referencia", 120), ("cidade", 60),
+    ("rua", 120), ("numero", 10), ("complemento", 60), ("bairro", 80), ("referencia", 120), ("cidade", 60),
 ])
-def test_limite_de_cada_campo_do_endereco(comprar, campo, limite):
+def test_limite_de_cada_campo_do_endereco(comprar, settings, campo, limite):
+    settings.LOJA = {**settings.LOJA, "entrega_so_na_cidade": False}  # senão a cidade "xxx" é recusada
     assert list(comprar(**{campo: "x" * (limite + 1)}).context["erros"]) == [campo]
     comprar(**{campo: "x" * limite})
     assert Pedido.objects.count() == 1
@@ -247,7 +248,9 @@ def test_limite_de_cada_campo_do_endereco(comprar, campo, limite):
 @pytest.mark.parametrize("cidade, fora", [
     ("Marabá", True), ("Vila (X), Marabá — PA", True), ("PARAUAPEBAS", False), ("  parauápebas ", False),
 ])
-def test_cidade_de_fora_grava_o_pedido_e_marca_o_aviso(client, comprar, cidade, fora):
+def test_cidade_de_fora_grava_o_pedido_e_marca_o_aviso(client, comprar, settings, cidade, fora):
+    # Só com o interruptor desligado; ligado, a outra cidade é recusada (test_endereco_google_r3c.py).
+    settings.LOJA = {**settings.LOJA, "entrega_so_na_cidade": False}
     com_erro = comprar(cidade=cidade, telefone="1").content.decode()
     escondido = re.search(r'id="aviso-cidade" class="[^"]*hidden', com_erro) is not None
     assert escondido is not fora
@@ -323,10 +326,11 @@ def test_endereco_da_retirada_vem_das_settings(client, comprar, settings):
 def test_templates_novos_sem_atributo_style_e_js_sem_ponto_style():
     arquivos = [RAIZ / "templates/pedidos/checkout.html", RAIZ / "templates/pedidos/confirmacao.html"]
     arquivos += (RAIZ / "templates/pedidos/partials").glob("checkout_*.html")
-    assert len(arquivos) == 6  # inclui o checkout_mapa.html (R3b)
+    arquivos.append(RAIZ / "templates/partials/endereco.html")
+    assert len(arquivos) == 6  # o componente de endereço (R3c) entrou no lugar do checkout_mapa.html
     for arquivo in arquivos:
         assert "style=" not in arquivo.read_text(encoding="utf-8"), arquivo.name
-    for nome in ("checkout.js", "confirmacao.js"):
+    for nome in ("checkout.js", "confirmacao.js", "endereco.js"):
         assert ".style" not in (RAIZ / "static/js" / nome).read_text(encoding="utf-8"), nome
 
 
