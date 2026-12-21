@@ -3,7 +3,9 @@ from decimal import Decimal
 from django.shortcuts import render, get_object_or_404, redirect
 from django.http import HttpResponse, HttpResponseBadRequest
 from django.contrib import messages
+from django.core.paginator import Paginator
 from django.db import transaction
+from django.db.models import Prefetch
 from django.views.decorators.http import require_GET, require_POST
 from apps.produtos.models import Produto
 from .carrinho import Carrinho
@@ -13,6 +15,7 @@ from .models import Pedido, ItemPedido, rotulo_pagamento
 from .pix import codigo_do_pedido, pix_configurado, qr_svg
 from .whatsapp import link_do_mapa, link_whatsapp, mensagem_whatsapp
 from django.conf import settings
+from django.utils import timezone
 from django.utils.html import escape
 from apps.clientes.models import Cliente
 from apps.clientes.sessao import cliente_da_sessao, login_cliente_required
@@ -508,26 +511,65 @@ def get_progress_steps(status, forma_recebimento='entrega'):
     return steps
 
 
+# Pedidos que ainda vão mudar de situação (o cartão deles se atualiza sozinho); entregue e cancelado são o histórico.
+STATUS_EM_ANDAMENTO = ('pendente', 'confirmado', 'em_entrega')
+ANTERIORES_POR_PAGINA = 10
+ITENS_NO_RESUMO = 2
+
+
+def _com_itens(consulta):
+    """Traz os itens e os produtos junto com os pedidos (2 consultas no total, não importa quantos pedidos)."""
+    itens = ItemPedido.objects.select_related('produto').order_by('id')
+    return consulta.prefetch_related(Prefetch('itens', queryset=itens))
+
+
+def _quando(criado_em):
+    """"Hoje, 14:32", "Ontem, 09:10" ou a data."""
+    momento = timezone.localtime(criado_em)
+    dias = (timezone.localdate() - momento.date()).days
+    if dias == 0:
+        return f'Hoje, {momento:%H:%M}'
+    if dias == 1:
+        return f'Ontem, {momento:%H:%M}'
+    return f'{momento:%d/%m/%Y}'
+
+
+def _cartao(pedido):
+    """Tudo que o cartão do pedido mostra, pronto: o cartão não faz consulta nenhuma por conta própria."""
+    itens = list(pedido.itens.all())  # já vieram na consulta da lista (ver _com_itens)
+    em_andamento = pedido.status in STATUS_EM_ANDAMENTO
+    return {
+        'pedido': pedido,
+        'em_andamento': em_andamento,
+        'progress_steps': get_progress_steps(pedido.status, pedido.forma_recebimento) if em_andamento else [],
+        'quando': _quando(pedido.criado_em),
+        'itens_resumo': itens[:ITENS_NO_RESUMO],
+        'itens_a_mais': max(len(itens) - ITENS_NO_RESUMO, 0),
+    }
+
+
 @login_cliente_required
 def meus_pedidos(request):
-    pedidos = Pedido.objects.filter(cliente=request.cliente).order_by('-criado_em')
-    pedidos_com_steps = [
-        {'pedido': p, 'progress_steps': get_progress_steps(p.status, p.forma_recebimento)}
-        for p in pedidos
-    ]
+    do_cliente = Pedido.objects.filter(cliente=request.cliente)
+    em_andamento = _com_itens(do_cliente.filter(status__in=STATUS_EM_ANDAMENTO)).order_by('-criado_em', '-id')
+    anteriores = _com_itens(do_cliente.exclude(status__in=STATUS_EM_ANDAMENTO)).order_by('-criado_em', '-id')
+    # Página que não existe (texto, 0, 99) vira a primeira ou a última: nunca dá erro.
+    pagina = Paginator(anteriores, ANTERIORES_POR_PAGINA).get_page(request.GET.get('pagina'))
+    cartoes_em_andamento = [_cartao(p) for p in em_andamento]
+    cartoes_anteriores = [_cartao(p) for p in pagina]
     return render(request, 'pedidos/meus_pedidos.html', {
-        'pedidos_com_steps': pedidos_com_steps,
+        'em_andamento': cartoes_em_andamento,
+        'anteriores': cartoes_anteriores,
+        'pagina': pagina,
+        'sem_pedidos': not cartoes_em_andamento and not cartoes_anteriores,
     })
 
 
 @login_cliente_required
 def pedido_status(request, pedido_id):
     # Mesma regra da confirmação: de outro cliente, sem cliente ou inexistente dá o mesmo 404.
-    pedido = get_object_or_404(Pedido, id=pedido_id, cliente=request.cliente)
-    return render(request, 'pedidos/partials/pedido_card.html', {
-        'pedido': pedido,
-        'progress_steps': get_progress_steps(pedido.status, pedido.forma_recebimento),
-    })
+    pedido = get_object_or_404(_com_itens(Pedido.objects), id=pedido_id, cliente=request.cliente)
+    return render(request, 'pedidos/partials/pedido_card.html', {'cartao': _cartao(pedido)})
 
 BUSCAS_POR_MINUTO = 10
 TAMANHO_DA_BUSCA = (3, 200)

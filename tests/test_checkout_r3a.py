@@ -416,7 +416,7 @@ def test_mensagem_do_pix_agora_avisa_do_comprovante(client, cliente_logado, prod
 def test_pendente_aparece_como_aguardando(client, cliente_logado, produto):
     _pedido(cliente_logado, produto)
     html = client.get("/meus-pedidos/").content.decode()
-    assert "Aguardando confirmação" in html and ">Aguardando</p>" in html
+    assert "Aguardando" in html and "Aguardando confirmação" not in html
     assert "Pendente" not in html
 
 

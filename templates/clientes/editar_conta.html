@@ -1,81 +1,91 @@
 {% extends 'base.html' %}
 {% load static %}
 
-{% block title %}Editar Conta — Aquawoman{% endblock %}
+{% block title %}Editar dados — Aquawoman{% endblock %}
 
 {% block content %}
-<div style="max-width: 680px; width: 100%; margin: 0 auto; padding: 48px 16px;">
-  <div class="cartao p-8">
+<div class="mx-auto w-full max-w-5xl px-4 py-6 lg:grid lg:grid-cols-[240px_minmax(0,1fr)] lg:items-start lg:gap-6 lg:py-8">
+  {% include 'clientes/partials/menu_conta.html' with atual='dados' %}
 
-    <div class="mb-6">
-      <h1 class="text-2xl font-extrabold text-marinho mb-1">Editar dados</h1>
-      <p class="text-sm text-gray-600">O email não pode ser alterado.</p>
-    </div>
+  <div class="mx-auto w-full min-w-0 max-w-xl lg:mx-0 lg:max-w-2xl">
+    <a href="{% url 'clientes:minha_conta' %}" class="link-acao"><i class="ti ti-arrow-left" aria-hidden="true"></i> Minha conta</a>
+    <h1 class="mb-4 text-[22px] font-extrabold text-marinho">Editar dados</h1>
 
     <form method="POST">
       {% csrf_token %}
 
-      <div class="mb-4">
-        <label for="id_nome" class="rotulo">Nome completo</label>
-        <input type="text" name="nome" id="id_nome"{% if erros.nome %} aria-invalid="true" aria-describedby="erro-nome"{% endif %}
-          class="campo{% if erros.nome %} campo-erro{% endif %}"
-          value="{{ valores.nome }}">
-        {% if erros.nome %}<p id="erro-nome" class="texto-erro" role="alert">{{ erros.nome }}</p>{% endif %}
+      <div class="cartao mb-3 p-4">
+        <div class="mb-4">
+          <label for="id_nome" class="rotulo">Nome completo</label>
+          <input type="text" name="nome" id="id_nome" autocomplete="name"{% if erros.nome %} aria-invalid="true" aria-describedby="erro-nome"{% endif %}
+            class="campo{% if erros.nome %} campo-erro{% endif %}"
+            value="{{ valores.nome }}">
+          {% if erros.nome %}<p id="erro-nome" class="texto-erro" role="alert">{{ erros.nome }}</p>{% endif %}
+        </div>
+
+        <div class="mb-4">
+          <label for="id_email" class="rotulo">E-mail</label>
+          <div class="relative">
+            <input type="email" disabled id="id_email" aria-describedby="ajuda-email"
+              class="campo pr-12"
+              value="{{ cliente.email }}">
+            <i class="ti ti-lock pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-xl text-gray-600" aria-hidden="true"></i>
+          </div>
+          <p id="ajuda-email" class="mt-1 text-xs font-semibold text-gray-600">O e-mail não pode ser alterado.</p>
+        </div>
+
+        <div class="mb-4">
+          <label for="id_telefone" class="rotulo">WhatsApp</label>
+          <input type="text" name="telefone" id="id_telefone" autocomplete="tel" inputmode="tel"{% if erros.telefone %} aria-invalid="true" aria-describedby="erro-telefone"{% endif %}
+            class="campo{% if erros.telefone %} campo-erro{% endif %}"
+            value="{{ valores.telefone }}">
+          {% if erros.telefone %}<p id="erro-telefone" class="texto-erro" role="alert">{{ erros.telefone }}</p>{% endif %}
+        </div>
+
+        <div>
+          <label for="id_endereco" class="rotulo">Endereço de entrega</label>
+          <textarea name="endereco" id="id_endereco" rows="3" autocomplete="street-address"
+            class="campo"
+            placeholder="Rua, número, bairro, cidade">{{ valores.endereco }}</textarea>
+        </div>
       </div>
 
-      <div class="mb-4">
-        <label for="id_email" class="rotulo">Email</label>
-        <input type="email" disabled id="id_email"
-          class="campo"
-          value="{{ cliente.email }}">
-      </div>
+      <section aria-labelledby="titulo-senha" class="cartao mb-4 p-4">
+        <h2 id="titulo-senha" class="mb-3 text-base font-extrabold text-marinho">Trocar a senha <span class="text-sm font-semibold text-gray-600">(opcional)</span></h2>
 
-      <div class="mb-6">
-        <label for="id_telefone" class="rotulo">Telefone / WhatsApp</label>
-        <input type="text" name="telefone" id="id_telefone"{% if erros.telefone %} aria-invalid="true" aria-describedby="erro-telefone"{% endif %}
-          class="campo{% if erros.telefone %} campo-erro{% endif %}"
-          value="{{ valores.telefone }}">
-        {% if erros.telefone %}<p id="erro-telefone" class="texto-erro" role="alert">{{ erros.telefone }}</p>{% endif %}
-      </div>
-
-      <div class="mb-6">
-        <label for="id_endereco" class="rotulo">Endereço de entrega</label>
-        <textarea name="endereco" id="id_endereco" rows="3"
-          class="campo"
-          placeholder="Rua, número, bairro, cidade">{{ valores.endereco }}</textarea>
-      </div>
-
-      <div class="border-t border-borda pt-6 mb-4">
-        <p class="text-sm font-extrabold text-marinho mb-4">Alterar senha <span class="text-gray-600 font-normal">(opcional)</span></p>
         <div class="mb-4">
           <label for="id_senha_atual" class="rotulo">Senha atual</label>
-          <input type="password" name="senha_atual" id="id_senha_atual"{% if erros.senha_atual %} aria-invalid="true" aria-describedby="erro-senha_atual"{% endif %}
-            class="campo{% if erros.senha_atual %} campo-erro{% endif %}"
-            placeholder="••••••••">
+          <div class="campo-senha">
+            <input type="password" name="senha_atual" id="id_senha_atual" autocomplete="current-password" data-senha{% if erros.senha_atual %} aria-invalid="true" aria-describedby="erro-senha_atual"{% endif %}
+              class="campo{% if erros.senha_atual %} campo-erro{% endif %}"
+              placeholder="••••••••">
+            <button type="button" class="olho hidden" data-acao="olho-senha" aria-controls="id_senha_atual" aria-label="Mostrar senha" aria-pressed="false"><i class="ti ti-eye" aria-hidden="true"></i></button>
+          </div>
           {% if erros.senha_atual %}<p id="erro-senha_atual" class="texto-erro" role="alert">{{ erros.senha_atual }}</p>{% endif %}
         </div>
-        <div class="mb-6">
-          <label for="id_senha_nova" class="rotulo">Nova senha</label>
-          <input type="password" name="senha_nova" id="id_senha_nova" aria-describedby="ajuda-senha{% if erros.senha_nova %} erro-senha_nova{% endif %}"{% if erros.senha_nova %} aria-invalid="true"{% endif %}
-            class="campo{% if erros.senha_nova %} campo-erro{% endif %}"
-            placeholder="••••••••">
-          <p id="ajuda-senha" class="mt-1 text-xs text-gray-600">Mínimo de 8 caracteres.</p>
+
+        <div>
+          <label for="id_senha_nova" class="rotulo">Senha nova</label>
+          <div class="campo-senha">
+            <input type="password" name="senha_nova" id="id_senha_nova" autocomplete="new-password" data-senha data-acao="regras-senha" data-regras-alvo="regras-senha"
+              aria-describedby="ajuda-senha regras-senha{% if erros.senha_nova %} erro-senha_nova{% endif %}"{% if erros.senha_nova %} aria-invalid="true"{% endif %}
+              class="campo{% if erros.senha_nova %} campo-erro{% endif %}"
+              placeholder="••••••••">
+            <button type="button" class="olho hidden" data-acao="olho-senha" aria-controls="id_senha_nova" aria-label="Mostrar senha" aria-pressed="false"><i class="ti ti-eye" aria-hidden="true"></i></button>
+          </div>
+          <p id="ajuda-senha" class="mt-1 text-xs font-semibold text-gray-600">Mínimo de 8 caracteres.</p>
+          <ul id="regras-senha" class="regras hidden" data-regras data-ajuda="ajuda-senha">
+            <li data-regra="tamanho"><i class="ti ti-circle" aria-hidden="true"></i><span>Mínimo de 8 caracteres</span><span class="sr-only"></span></li>
+            <li data-regra="numeros"><i class="ti ti-circle" aria-hidden="true"></i><span>Não é só números</span><span class="sr-only"></span></li>
+          </ul>
           {% if erros.senha_nova %}<p id="erro-senha_nova" class="texto-erro" role="alert">{{ erros.senha_nova }}</p>{% endif %}
         </div>
-      </div>
+      </section>
 
-      <div class="flex gap-3">
-        <a href="{% url 'clientes:minha_conta' %}"
-          class="btn btn-secundario flex-1">
-          Cancelar
-        </a>
-        <button type="submit"
-          class="btn btn-primario flex-1">
-          Salvar alterações
-        </button>
-      </div>
-
+      <button type="submit" class="btn btn-primario w-full">Salvar alterações</button>
     </form>
   </div>
 </div>
 {% endblock %}
+
+{% block extra_js %}<script src="{% static 'js/conta.js' %}" defer></script>{% endblock %}

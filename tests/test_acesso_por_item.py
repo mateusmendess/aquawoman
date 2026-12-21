@@ -132,7 +132,8 @@ def test_meus_pedidos_lista_so_os_do_dono(client, produto, pessoa_a, pessoa_b):
     meu, do_outro, sem_cliente = (_pedido(dono, produto) for dono in (pessoa_a, pessoa_b, None))
     _entrar(client, pessoa_a)
     resposta = client.get("/meus-pedidos/")
-    assert [item["pedido"] for item in resposta.context["pedidos_com_steps"]] == [meu]
+    assert [cartao["pedido"] for cartao in resposta.context["em_andamento"]] == [meu]
+    assert resposta.context["anteriores"] == []
     html = resposta.content.decode()
     assert f'id="pedido-{meu.id}"' in html
     assert f'id="pedido-{do_outro.id}"' not in html and f'id="pedido-{sem_cliente.id}"' not in html

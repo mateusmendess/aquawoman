@@ -1,67 +1,44 @@
-<div class="cartao p-6 mb-4"
-     id="pedido-{{ pedido.id }}"
-     hx-get="/status/{{ pedido.id }}/"
-     hx-trigger="every 15s"
-     hx-swap="outerHTML">
+{# Cartão de um pedido. Recebe `cartao` (ver _cartao em apps/pedidos/views.py) e não faz consulta nenhuma. #}
+{# Só o pedido em andamento se atualiza sozinho: entregue e cancelado não levam nenhum atributo hx-. #}
+{% with pedido=cartao.pedido %}
+<article id="pedido-{{ pedido.id }}" aria-labelledby="titulo-pedido-{{ pedido.id }}"
+  class="pedido{% if cartao.em_andamento %} pedido-ativo{% endif %}"
+  {% if cartao.em_andamento %}hx-get="{% url 'pedidos:pedido_status' pedido.id %}" hx-trigger="every 15s" hx-swap="outerHTML"{% endif %}>
 
-  <div class="flex items-center justify-between mb-1">
+  <div class="flex items-start justify-between gap-2">
     <div>
-      <p class="font-extrabold text-marinho">Pedido #{{ pedido.id }}</p>
-      <p class="text-xs text-gray-600 mt-1">{{ pedido.criado_em|date:"d/m/Y H:i" }}</p>
+      <h3 id="titulo-pedido-{{ pedido.id }}" class="text-base font-extrabold leading-tight text-marinho">Pedido #{{ pedido.id }}</h3>
+      <p class="text-xs font-semibold text-gray-600">{{ cartao.quando }}</p>
     </div>
-    <span class="text-xs px-3 py-1 rounded-full font-bold
-      {% if pedido.status == 'pendente' %}bg-yellow-100 text-yellow-800
-      {% elif pedido.status == 'confirmado' %}bg-blue-100 text-blue-800
-      {% elif pedido.status == 'em_entrega' %}bg-purple-100 text-purple-800
-      {% elif pedido.status == 'entregue' %}bg-green-100 text-green-800
-      {% else %}bg-red-100 text-red-800{% endif %}">
-      {% if pedido.status == 'em_entrega' %}
-        {% if pedido.forma_recebimento == 'retirada' %}Pronto para retirar{% else %}Em entrega{% endif %}
-      {% elif pedido.status == 'entregue' %}
-        {% if pedido.forma_recebimento == 'retirada' %}Retirado{% else %}Entregue{% endif %}
-      {% else %}
-        {{ pedido.get_status_display }}
-      {% endif %}
-    </span>
+    {% if pedido.status == 'pendente' %}
+    <span class="selo selo-pendente"><i class="ti ti-clock" aria-hidden="true"></i>Aguardando</span>
+    {% elif pedido.status == 'confirmado' %}
+    <span class="selo selo-confirmado"><i class="ti ti-package" aria-hidden="true"></i>Confirmado</span>
+    {% elif pedido.status == 'em_entrega' %}
+    {% if pedido.forma_recebimento == 'retirada' %}<span class="selo selo-entrega"><i class="ti ti-building-store" aria-hidden="true"></i>Pronto para retirar</span>
+    {% else %}<span class="selo selo-entrega"><i class="ti ti-truck-delivery" aria-hidden="true"></i>Em entrega</span>{% endif %}
+    {% elif pedido.status == 'entregue' %}
+    <span class="selo selo-ok"><i class="ti ti-circle-check" aria-hidden="true"></i>{% if pedido.forma_recebimento == 'retirada' %}Retirado{% else %}Entregue{% endif %}</span>
+    {% else %}
+    <span class="selo selo-cancelado"><i class="ti ti-circle-x" aria-hidden="true"></i>Cancelado</span>
+    {% endif %}
   </div>
 
-  <!-- Barra de progresso -->
-  <div class="flex items-start my-5">
-    {% for step in progress_steps %}
-    <div class="flex flex-col items-center flex-1 relative">
-      <div class="w-7 h-7 rounded-full flex items-center justify-center text-xs z-10
-        {% if step.done %}bg-primary text-white
-        {% elif step.active %}bg-marinho text-white ring-2 ring-ciano
-        {% else %}bg-gray-100 border border-gray-200 text-gray-600{% endif %}">
-        <i class="ti ti-{{ step.icon }}" aria-hidden="true"></i>
-      </div>
-      {% if not forloop.last %}
-      <div class="absolute top-3.5 left-1/2 w-full h-px {% if step.done %}bg-ciano{% else %}bg-gray-200{% endif %} z-0" style="left: calc(50% + 14px); right: calc(-50% + 14px); width: auto;"></div>
-      {% endif %}
-      <p style="font-size: 11px; color: #4b5563; margin-top: 6px; text-align: center; line-height: 1.3; min-width: 60px;">{{ step.label }}</p>
-    </div>
-    {% endfor %}
-  </div>
-
-  <!-- Itens -->
-  <div class="border-t border-borda pt-3">
-    {% for item in pedido.itens.all %}
-    <div class="flex justify-between items-center gap-3 py-2 border-b border-borda last:border-0">
-      <div>
-        <p class="text-sm text-gray-700">{{ item.produto.nome }}</p>
-        <p class="text-xs text-gray-600">{{ item.quantidade }}x · <span class="whitespace-nowrap">R$ {{ item.preco_unitario }}</span></p>
-      </div>
-      <p class="text-sm font-bold text-marinho whitespace-nowrap">R$ {{ item.subtotal }}</p>
-    </div>
-    {% endfor %}
-  </div>
-
-  <div class="flex justify-between items-center pt-3 mt-2">
-    <span class="text-xs text-gray-600">{{ pedido.rotulo_pagamento }} · {{ pedido.get_forma_recebimento_display }}</span>
-    <span class="font-extrabold text-marinho whitespace-nowrap">R$ {{ pedido.total }}</span>
-  </div>
-  {% if pedido.forma_pagamento == 'pix_agora' and pedido.status == 'pendente' %}
-  <a href="{% url 'pedidos:confirmacao' pedido.id %}" class="link-acao"><i class="ti ti-qrcode" aria-hidden="true"></i> Ver código Pix</a>
+  {% if cartao.em_andamento %}
+  <ol class="progresso" aria-label="Andamento do pedido">
+    {% for step in cartao.progress_steps %}<li class="progresso-passo{% if step.done %} progresso-feito{% elif step.active %} progresso-atual{% endif %}"{% if step.active %} aria-current="step"{% endif %}>{{ step.label }}{% if step.done %}<span class="sr-only"> (concluído)</span>{% endif %}</li>{% endfor %}
+  </ol>
   {% endif %}
 
-</div>
+  <p class="my-2 text-[13px] font-semibold leading-snug text-gray-600">{% for item in cartao.itens_resumo %}{{ item.quantidade }}× {{ item.produto.nome }}{% if not forloop.last or cartao.itens_a_mais %} · {% endif %}{% endfor %}{% if cartao.itens_a_mais %}+{{ cartao.itens_a_mais }} {% if cartao.itens_a_mais == 1 %}item{% else %}itens{% endif %}{% endif %}</p>
+
+  {% if pedido.forma_pagamento == 'pix_agora' and pedido.status == 'pendente' %}
+  <a href="{% url 'pedidos:confirmacao' pedido.id %}" class="atalho-pix"><i class="ti ti-qrcode text-xl" aria-hidden="true"></i> Ver código Pix <i class="ti ti-chevron-right ml-auto" aria-hidden="true"></i></a>
+  {% endif %}
+
+  <div class="mt-2 flex items-center justify-between gap-3 border-t border-borda pt-2.5">
+    <span class="text-xs font-bold text-gray-600">{{ pedido.rotulo_pagamento }} · {{ pedido.get_forma_recebimento_display }}</span>
+    <strong class="whitespace-nowrap text-[17px] font-extrabold text-marinho">R$ {{ pedido.total }}</strong>
+  </div>
+</article>
+{% endwith %}
